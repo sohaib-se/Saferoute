@@ -229,6 +229,16 @@ const _fetchFreshProfile = async (
 };
 
 /**
+ * Synchronous getter: Returns in-memory cached driver details immediately if present.
+ */
+export const getCachedAssignedDriverDetails = (
+  parentId?: string
+): AssignedDriverDetails | null => {
+  const key = `driver_details_parent_${parentId || 'anon'}`;
+  return getCache<AssignedDriverDetails>(key, 300_000);
+};
+
+/**
  * Fetches the exact assigned driver and vehicle details for a logged-in parent
  * by querying students, parents, drivers, and vehicles tables.
  * Cached for 5 minutes in memory and 30 minutes in AsyncStorage (this is the heaviest query).
@@ -426,8 +436,9 @@ export const subscribeToStudentStatusChanges = (
   schoolId: string | undefined,
   onUpdate: (updatedStudent: any) => void
 ) => {
+  const uniqueChannelId = `ss_${schoolId ? schoolId.slice(0, 8) : 'all'}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   const channel = supabase
-    .channel('realtime:students_status')
+    .channel(uniqueChannelId)
     .on(
       'postgres_changes',
       {
@@ -523,8 +534,10 @@ export const subscribeToLiveVehicleLocation = (
   vehicleName: string,
   onLocationUpdate: (location: { latitude: number; longitude: number; speedKmh: number } | null) => void
 ) => {
+  const cleanVehicleName = vehicleName ? vehicleName.replace(/[^a-zA-Z0-9_-]/g, '_') : 'default';
+  const uniqueChannelId = `vl_${cleanVehicleName}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   const channel = supabase
-    .channel(`realtime:vehicle_location_${vehicleName}`)
+    .channel(uniqueChannelId)
     .on(
       'postgres_changes',
       {

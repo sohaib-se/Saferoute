@@ -99,7 +99,7 @@ export const subscribeToNotifications = (
   onDeleteNotification?: (deletedId: string) => void
 ) => {
   const channel = supabase
-    .channel(`realtime:notifications:${recipientType}_${recipientId || 'all'}`)
+    .channel(`notif_${recipientType}_${recipientId || 'all'}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`)
     .on(
       'postgres_changes',
       {

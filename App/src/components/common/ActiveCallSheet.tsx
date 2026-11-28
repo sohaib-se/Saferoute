@@ -1,8 +1,10 @@
 import React from 'react';
 import { View, Text, StyleSheet, Modal, TouchableOpacity, Platform } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useCall } from '../../context/CallContext';
-import { colors, radii, shadows } from '../../lib/theme';
+import { radii, shadows } from '../../lib/theme';
 
 export const ActiveCallSheet: React.FC = () => {
   const { activeCall, endCall, toggleMute, toggleSpeaker } = useCall();
@@ -23,116 +25,131 @@ export const ActiveCallSheet: React.FC = () => {
   // Call status text
   let statusText = 'Connecting...';
   let isConnected = false;
-  let statusColor = '#0284C7';
+  let statusColor = '#38BDF8';
+  let statusBg = 'rgba(2, 132, 199, 0.16)';
+  let statusBorder = 'rgba(56, 189, 248, 0.3)';
 
   if (activeCall.status === 'connected') {
     isConnected = true;
     statusText = `Connected • ${formatTimer(activeCall.durationSeconds)}`;
-    statusColor = '#10B981';
+    statusColor = '#34D399';
+    statusBg = 'rgba(16, 185, 129, 0.15)';
+    statusBorder = 'rgba(52, 211, 153, 0.35)';
   } else if (activeCall.status === 'ringing') {
     statusText = activeCall.isIncoming ? 'Connecting...' : 'Ringing...';
-    statusColor = '#0284C7';
+    statusColor = '#38BDF8';
   } else if (activeCall.status === 'declined') {
     statusText = 'Call Declined';
     statusColor = '#EF4444';
+    statusBg = 'rgba(239, 68, 68, 0.15)';
+    statusBorder = 'rgba(239, 68, 68, 0.35)';
   } else if (activeCall.status === 'missed') {
     statusText = 'No Answer';
     statusColor = '#F59E0B';
+    statusBg = 'rgba(245, 158, 11, 0.15)';
+    statusBorder = 'rgba(245, 158, 11, 0.35)';
   } else if (activeCall.status === 'ended') {
     statusText = 'Call Ended';
-    statusColor = '#64748B';
+    statusColor = '#94A3B8';
+    statusBg = 'rgba(148, 163, 184, 0.15)';
+    statusBorder = 'rgba(148, 163, 184, 0.35)';
   }
 
   return (
     <Modal
       visible={!!activeCall}
-      transparent
-      animationType="slide"
+      transparent={false}
+      animationType="fade"
+      statusBarTranslucent
       onRequestClose={endCall}
     >
-      <View style={styles.overlay}>
-        <View style={styles.callSheet}>
-          {/* Header handle pill */}
-          <View style={styles.sheetHandle} />
-
-          {/* Secure VoIP Badge */}
-          <View style={styles.callBadgeRow}>
-            <View style={styles.secureVoipBadge}>
-              <Ionicons name="shield-checkmark" size={13} color="#059669" />
-              <Text style={styles.secureVoipText}>SafeRoute VoIP Channel</Text>
-            </View>
+      <StatusBar style="light" />
+      <SafeAreaView style={styles.fullScreenContainer} edges={['top', 'bottom']}>
+        {/* Top Header & VoIP Security Badge */}
+        <View style={styles.headerSection}>
+          <View style={styles.secureBadge}>
+            <Ionicons name="shield-checkmark" size={14} color="#34D399" />
+            <Text style={styles.secureText}>SafeRoute VoIP Audio</Text>
           </View>
+        </View>
 
-          {/* Avatar and Contact Info */}
-          <View style={styles.callerSection}>
+        {/* Center Section: Avatar & Contact Info */}
+        <View style={styles.callerSection}>
+          <View style={styles.avatarHalo}>
             <View style={styles.avatarRingOuter}>
               <View style={styles.avatarRingInner}>
                 <Ionicons
                   name={isDriverRemote ? 'bus' : 'person'}
-                  size={38}
+                  size={46}
                   color="#FFFFFF"
                 />
               </View>
             </View>
-
-            <Text style={styles.callerName}>{activeCall.remoteUserName}</Text>
-            <Text style={styles.callerSub}>{roleDisplay}</Text>
-
-            <View style={styles.statusRow}>
-              {isConnected ? (
-                <View style={styles.connectedDot} />
-              ) : (
-                <Ionicons
-                  name={
-                    activeCall.status === 'declined'
-                      ? 'close-circle'
-                      : activeCall.status === 'missed'
-                      ? 'time'
-                      : 'call-outline'
-                  }
-                  size={14}
-                  color={statusColor}
-                />
-              )}
-              <Text style={[styles.callStatusText, { color: statusColor }]}>
-                {statusText}
-              </Text>
-            </View>
           </View>
 
-          {/* VoIP Call Controls (Mute & Speaker) */}
-          <View style={styles.controlsGrid}>
-            {/* Mute */}
-            <TouchableOpacity
-              style={[styles.controlBtn, activeCall.isMuted && styles.controlBtnActive]}
-              onPress={toggleMute}
-              activeOpacity={0.75}
-            >
+          <Text style={styles.callerName}>{activeCall.remoteUserName}</Text>
+          <Text style={styles.callerSub}>{roleDisplay}</Text>
+
+          <View style={[styles.statusRow, { backgroundColor: statusBg, borderColor: statusBorder }]}>
+            {isConnected ? (
+              <View style={styles.connectedDot} />
+            ) : (
               <Ionicons
-                name={activeCall.isMuted ? 'mic-off' : 'mic'}
-                size={22}
-                color={activeCall.isMuted ? '#EF4444' : '#0F172A'}
+                name={
+                  activeCall.status === 'declined'
+                    ? 'close-circle'
+                    : activeCall.status === 'missed'
+                    ? 'time'
+                    : 'call-outline'
+                }
+                size={14}
+                color={statusColor}
               />
+            )}
+            <Text style={[styles.callStatusText, { color: statusColor }]}>
+              {statusText}
+            </Text>
+          </View>
+        </View>
+
+        {/* Bottom Section: Call Controls (Mute / Speaker) & End Call */}
+        <View style={styles.bottomSection}>
+          <View style={styles.controlsGrid}>
+            {/* Mute Button */}
+            <View style={styles.controlItem}>
+              <TouchableOpacity
+                style={[styles.controlBtn, activeCall.isMuted && styles.controlBtnMuted]}
+                onPress={toggleMute}
+                activeOpacity={0.75}
+              >
+                <Ionicons
+                  name={activeCall.isMuted ? 'mic-off' : 'mic'}
+                  size={26}
+                  color={activeCall.isMuted ? '#EF4444' : '#FFFFFF'}
+                />
+              </TouchableOpacity>
               <Text style={[styles.controlLabel, activeCall.isMuted && styles.controlLabelActive]}>
                 {activeCall.isMuted ? 'Muted' : 'Mute'}
               </Text>
-            </TouchableOpacity>
+            </View>
 
-            {/* Speaker */}
-            <TouchableOpacity
-              style={[styles.controlBtn, activeCall.isSpeaker && styles.controlBtnActive]}
-              onPress={toggleSpeaker}
-              activeOpacity={0.75}
-            >
-              <Ionicons
-                name={activeCall.isSpeaker ? 'volume-high' : 'volume-medium-outline'}
-                size={22}
-                color={activeCall.isSpeaker ? '#007AFF' : '#0F172A'}
-              />
-              <Text style={[styles.controlLabel, activeCall.isSpeaker && styles.controlLabelActive]}>
-                Speaker
+            {/* Speaker Button */}
+            <View style={styles.controlItem}>
+              <TouchableOpacity
+                style={[styles.controlBtn, activeCall.isSpeaker && styles.controlBtnSpeaker]}
+                onPress={toggleSpeaker}
+                activeOpacity={0.75}
+              >
+                <Ionicons
+                  name={activeCall.isSpeaker ? 'volume-high' : 'volume-medium-outline'}
+                  size={26}
+                  color={activeCall.isSpeaker ? '#38BDF8' : '#FFFFFF'}
+                />
+              </TouchableOpacity>
+              <Text style={[styles.controlLabel, activeCall.isSpeaker && styles.controlLabelSpeaker]}>
+                {activeCall.isSpeaker ? 'Speaker On' : 'Speaker'}
               </Text>
-            </TouchableOpacity>
+            </View>
           </View>
 
           {/* End Call Button */}
@@ -142,168 +159,195 @@ export const ActiveCallSheet: React.FC = () => {
               onPress={endCall}
               activeOpacity={0.85}
             >
-              <Ionicons name="call" size={26} color="#FFFFFF" style={styles.endCallIcon} />
+              <Ionicons name="call" size={32} color="#FFFFFF" style={styles.endCallIcon} />
             </TouchableOpacity>
-            <Text style={styles.endCallLabel}>End In-App Call</Text>
+            <Text style={styles.endCallLabel}>End Call</Text>
           </View>
         </View>
-      </View>
+      </SafeAreaView>
     </Modal>
   );
 };
 
 const styles = StyleSheet.create({
-  overlay: {
+  fullScreenContainer: {
     flex: 1,
-    backgroundColor: 'rgba(5, 19, 41, 0.75)',
-    justifyContent: 'flex-end',
-  },
-  callSheet: {
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 32,
-    borderTopRightRadius: 32,
-    paddingHorizontal: 24,
-    paddingTop: 12,
-    paddingBottom: Platform.OS === 'ios' ? 44 : 28,
+    backgroundColor: '#051329',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    ...shadows.floatingDock,
+    paddingHorizontal: 28,
+    paddingTop: Platform.OS === 'android' ? 24 : 12,
+    paddingBottom: Platform.OS === 'ios' ? 40 : 36,
   },
-  sheetHandle: {
-    width: 44,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: '#CBD5E1',
-    marginBottom: 14,
+  headerSection: {
+    alignItems: 'center',
+    paddingTop: 16,
   },
-  callBadgeRow: {
-    marginBottom: 14,
-  },
-  secureVoipBadge: {
+  secureBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#ECFDF5',
+    backgroundColor: 'rgba(16, 185, 129, 0.15)',
     borderWidth: 1,
-    borderColor: '#A7F3D0',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    borderColor: 'rgba(52, 211, 153, 0.35)',
+    paddingHorizontal: 14,
+    paddingVertical: 6,
     borderRadius: radii.full,
-    gap: 5,
+    gap: 6,
   },
-  secureVoipText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#065F46',
+  secureText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#34D399',
+    letterSpacing: 0.2,
   },
   callerSection: {
     alignItems: 'center',
-    marginBottom: 26,
+    width: '100%',
   },
-  avatarRingOuter: {
-    width: 86,
-    height: 86,
-    borderRadius: 43,
-    backgroundColor: '#EFF6FF',
+  avatarHalo: {
+    width: 144,
+    height: 144,
+    borderRadius: 72,
+    backgroundColor: 'rgba(0, 122, 255, 0.08)',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 12,
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(0, 122, 255, 0.2)',
+  },
+  avatarRingOuter: {
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    backgroundColor: 'rgba(0, 122, 255, 0.18)',
+    alignItems: 'center',
+    justifyContent: 'center',
     borderWidth: 2,
-    borderColor: '#BFDBFE',
+    borderColor: 'rgba(0, 122, 255, 0.4)',
   },
   avatarRingInner: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
+    width: 96,
+    height: 96,
+    borderRadius: 48,
     backgroundColor: '#007AFF',
     alignItems: 'center',
     justifyContent: 'center',
-    ...shadows.primaryGlow,
+    shadowColor: '#007AFF',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.5,
+    shadowRadius: 16,
+    elevation: 8,
   },
   callerName: {
-    fontSize: 20,
+    fontSize: 27,
     fontWeight: '900',
-    color: '#0F172A',
-    letterSpacing: -0.3,
+    color: '#FFFFFF',
+    letterSpacing: -0.4,
     textAlign: 'center',
+    marginBottom: 6,
   },
   callerSub: {
-    fontSize: 13,
-    color: '#64748B',
-    marginTop: 2,
+    fontSize: 14,
+    color: '#94A3B8',
     fontWeight: '500',
     textAlign: 'center',
+    lineHeight: 20,
+    paddingHorizontal: 20,
   },
   statusRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 8,
-    gap: 6,
+    marginTop: 18,
+    borderWidth: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 7,
+    borderRadius: radii.full,
+    gap: 8,
   },
   connectedDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-    backgroundColor: '#10B981',
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#34D399',
   },
   callStatusText: {
-    fontSize: 13,
+    fontSize: 13.5,
     fontWeight: '700',
+    letterSpacing: 0.2,
+  },
+  bottomSection: {
+    width: '100%',
+    alignItems: 'center',
+    marginBottom: 10,
   },
   controlsGrid: {
     flexDirection: 'row',
     justifyContent: 'center',
-    gap: 24,
+    gap: 40,
     marginBottom: 32,
     width: '100%',
   },
+  controlItem: {
+    alignItems: 'center',
+    gap: 8,
+  },
   controlBtn: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
-    backgroundColor: '#F1F5F9',
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: 'rgba(255, 255, 255, 0.18)',
   },
-  controlBtnActive: {
-    backgroundColor: '#EFF6FF',
-    borderColor: '#BFDBFE',
+  controlBtnMuted: {
+    backgroundColor: 'rgba(239, 68, 68, 0.22)',
+    borderColor: 'rgba(239, 68, 68, 0.5)',
+  },
+  controlBtnSpeaker: {
+    backgroundColor: 'rgba(56, 189, 248, 0.22)',
+    borderColor: 'rgba(56, 189, 248, 0.5)',
   },
   controlLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#64748B',
-    marginTop: 3,
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#94A3B8',
   },
   controlLabelActive: {
-    color: '#007AFF',
+    color: '#EF4444',
+    fontWeight: '700',
+  },
+  controlLabelSpeaker: {
+    color: '#38BDF8',
+    fontWeight: '700',
   },
   endCallSection: {
     alignItems: 'center',
+    gap: 8,
   },
   endCallBtn: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
-    backgroundColor: '#DC2626',
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: '#EF4444',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#DC2626',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.35,
-    shadowRadius: 10,
-    elevation: 6,
+    shadowColor: '#EF4444',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.45,
+    shadowRadius: 14,
+    elevation: 8,
   },
   endCallIcon: {
     transform: [{ rotate: '135deg' }],
   },
   endCallLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#DC2626',
-    marginTop: 8,
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: '#EF4444',
+    letterSpacing: 0.2,
   },
 });
 
 export default ActiveCallSheet;
-

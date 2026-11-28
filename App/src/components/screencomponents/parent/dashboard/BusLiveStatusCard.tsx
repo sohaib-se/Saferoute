@@ -51,7 +51,7 @@ export const BusLiveStatusCard: React.FC<BusLiveStatusCardProps> = ({
 
     // Subscribe to realtime trip status changes
     const tripChannel = supabase
-      .channel(`live_status_card_trips_${cleanName}`)
+      .channel(`live_status_card_trips_${cleanName}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`)
       .on(
         'postgres_changes',
         {

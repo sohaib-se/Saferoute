@@ -47,25 +47,7 @@ export const SchoolDirectoryCard: React.FC<SchoolDirectoryCardProps> = ({
       onCallAdmin();
       return;
     }
-    Alert.alert(
-      'School Administration Desk',
-      `Direct Line: ${phone}\nSupport Email: ${email}\nOffice Hours: ${hours}`,
-      [
-        {
-          text: 'Call Admin Desk',
-          onPress: initiateCall,
-        },
-        {
-          text: 'Send Email',
-          onPress: () => {
-            Linking.openURL(`mailto:${cleanEmail}`).catch(() => {
-              Alert.alert('Email', `Contact via: ${email}`);
-            });
-          },
-        },
-        { text: 'Cancel', style: 'cancel' },
-      ]
-    );
+    initiateCall();
   };
 
   const handleEmailPress = () => {
