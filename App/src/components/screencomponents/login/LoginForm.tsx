@@ -36,6 +36,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ selectedRole }) => {
       identifier: identifier.trim(),
       password: password.trim(),
       role: selectedRole,
+      rememberMe,
     });
 
     if (!res.success) {
