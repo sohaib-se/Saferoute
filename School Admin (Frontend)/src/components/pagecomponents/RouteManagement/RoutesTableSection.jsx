@@ -16,6 +16,7 @@ const RoutesTableSection = ({
   onEditRoute,
   onDeleteRoute,
 }) => {
+  const ITEMS_PER_PAGE = 10;
   const [searchTerm, setSearchTerm] = useState('');
   const [activePage, setActivePage] = useState(1);
 
@@ -23,6 +24,17 @@ const RoutesTableSection = ({
     const term = searchTerm.toLowerCase().trim();
     return !term || (route.name || '').toLowerCase().includes(term);
   });
+
+  const totalPages = Math.max(1, Math.ceil(filteredRoutes.length / ITEMS_PER_PAGE));
+  const currentPage = Math.min(activePage, totalPages);
+  const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+  const endIndex = Math.min(startIndex + ITEMS_PER_PAGE, filteredRoutes.length);
+  const paginatedRoutes = filteredRoutes.slice(startIndex, endIndex);
+
+  const handleSearchChange = (e) => {
+    setSearchTerm(e.target.value);
+    setActivePage(1);
+  };
 
   return (
     <section className="bg-white border border-slate-200/80 rounded-2xl shadow-[0_1px_3px_rgba(0,0,0,0.03)] overflow-hidden font-sans" data-purpose="routes-table-container">
@@ -45,7 +57,7 @@ const RoutesTableSection = ({
                 className="w-full pl-9 pr-3.5 py-2 text-xs rounded-xl border border-slate-200 text-slate-800 bg-slate-50/70 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white font-sans transition-all"
                 placeholder="Search route name..."
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={handleSearchChange}
               />
             </div>
           </div>
@@ -85,10 +97,10 @@ const RoutesTableSection = ({
                   </div>
                 </td>
               </tr>
-            ) : filteredRoutes.length > 0 ? (
-              filteredRoutes.map((route, idx) => (
+            ) : paginatedRoutes.length > 0 ? (
+              paginatedRoutes.map((route, idx) => (
                 <tr key={route.id || idx} className="hover:bg-slate-50/60 transition-colors">
-                  <td className="py-3.5 px-6 text-center text-slate-400 font-medium">{route.num || idx + 1}</td>
+                  <td className="py-3.5 px-6 text-center text-slate-400 font-medium">{startIndex + idx + 1}</td>
                   <td className="py-3.5 px-6">
                     <div className="flex items-center gap-3">
                       <div className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-200/60 text-blue-600 font-bold flex items-center justify-center text-xs shrink-0">
@@ -143,24 +155,24 @@ const RoutesTableSection = ({
       {/* Pagination Footer */}
       <div className="px-6 py-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
         <div>
-          Showing <span className="font-semibold text-slate-700">1</span> to <span className="font-semibold text-slate-700">{filteredRoutes.length}</span> of <span className="font-semibold text-slate-700">{routesList.length}</span> routes
+          Showing <span className="font-semibold text-slate-700">{filteredRoutes.length > 0 ? startIndex + 1 : 0}</span> to <span className="font-semibold text-slate-700">{endIndex}</span> of <span className="font-semibold text-slate-700">{filteredRoutes.length}</span> routes
         </div>
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            disabled={activePage === 1}
+            disabled={currentPage === 1}
             onClick={() => setActivePage((prev) => Math.max(1, prev - 1))}
             className="w-7 h-7 rounded-lg border border-slate-200 bg-white text-slate-400 hover:text-slate-700 hover:bg-slate-50 flex items-center justify-center transition disabled:opacity-50 cursor-pointer"
           >
             <MdChevronLeft size={16} />
           </button>
-          {[1].map((page) => (
+          {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
             <button
               key={page}
               type="button"
               onClick={() => setActivePage(page)}
               className={`w-7 h-7 rounded-lg font-medium flex items-center justify-center transition cursor-pointer ${
-                activePage === page
+                currentPage === page
                   ? 'bg-blue-600 text-white font-bold shadow-xs'
                   : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
               }`}
@@ -170,7 +182,8 @@ const RoutesTableSection = ({
           ))}
           <button
             type="button"
-            disabled={activePage === 1}
+            disabled={currentPage === totalPages}
+            onClick={() => setActivePage((prev) => Math.min(totalPages, prev + 1))}
             className="w-7 h-7 rounded-lg border border-slate-200 bg-white text-slate-400 hover:text-slate-700 hover:bg-slate-50 flex items-center justify-center transition disabled:opacity-50 cursor-pointer"
           >
             <MdChevronRight size={16} />

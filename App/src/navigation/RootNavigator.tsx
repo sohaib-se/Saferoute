@@ -101,7 +101,7 @@ export const RootNavigator: React.FC = () => {
         enableLights: true,
         enableVibrate: true,
         showBadge: true,
-      }).catch((err) => console.warn('setNotificationChannelAsync error:', err));
+      }).catch((err: any) => console.warn('setNotificationChannelAsync error:', err));
     }
 
     const responseSub = Notifications.addNotificationResponseReceivedListener(() => {

@@ -60,6 +60,7 @@ const StudentsTableSection = ({
   studentsList = [],
   isLoading = false,
 }) => {
+  const ITEMS_PER_PAGE = 10;
   const [searchTerm, setSearchTerm] = useState('');
   const [activePage, setActivePage] = useState(1);
 
@@ -74,6 +75,17 @@ const StudentsTableSection = ({
       (student.driver || '').toLowerCase().includes(term)
     );
   });
+
+  const totalPages = Math.max(1, Math.ceil(filteredStudents.length / ITEMS_PER_PAGE));
+  const currentPage = Math.min(activePage, totalPages);
+  const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+  const endIndex = Math.min(startIndex + ITEMS_PER_PAGE, filteredStudents.length);
+  const paginatedStudents = filteredStudents.slice(startIndex, endIndex);
+
+  const handleSearchChange = (e) => {
+    setSearchTerm(e.target.value);
+    setActivePage(1);
+  };
 
   const handleExport = () => {
     const jsonString = `data:text/json;charset=utf-8,${encodeURIComponent(
@@ -109,7 +121,7 @@ const StudentsTableSection = ({
                 placeholder="Search by student, ID..."
                 type="text"
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={handleSearchChange}
               />
             </div>
           </div>
@@ -164,11 +176,11 @@ const StudentsTableSection = ({
                   </div>
                 </td>
               </tr>
-            ) : filteredStudents.length > 0 ? (
-              filteredStudents.map((student, idx) => (
-                <tr key={student.id + idx} className="hover:bg-slate-50/60 transition-colors">
+            ) : paginatedStudents.length > 0 ? (
+              paginatedStudents.map((student, idx) => (
+                <tr key={student.id || idx} className="hover:bg-slate-50/60 transition-colors">
                   <td className="py-3.5 px-6 text-center text-slate-400 font-medium">
-                    {student.num || idx + 1}
+                    {startIndex + idx + 1}
                   </td>
                   <td className="py-3.5 px-4">
                     {student.photoUrl ? (
@@ -238,24 +250,30 @@ const StudentsTableSection = ({
       </div>
 
       {/* Pagination Bar */}
-      <div className="px-6 py-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+      <div className="px-6 py-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
         <span>
-          Showing <span className="font-semibold text-slate-700">{filteredStudents.length > 0 ? 1 : 0}-{filteredStudents.length}</span> of <span className="font-semibold text-slate-700">{studentsList.length}</span> students
+          Showing <span className="font-semibold text-slate-700">{filteredStudents.length > 0 ? startIndex + 1 : 0}</span> to{' '}
+          <span className="font-semibold text-slate-700">{endIndex}</span> of{' '}
+          <span className="font-semibold text-slate-700">{filteredStudents.length}</span> students
         </span>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 font-medium">
           <button
-            onClick={() => setActivePage(Math.max(1, activePage - 1))}
-            className="w-7 h-7 flex items-center justify-center text-slate-400 hover:text-slate-700 rounded-lg border border-slate-200 hover:bg-slate-50 transition cursor-pointer"
+            type="button"
+            disabled={currentPage === 1}
+            onClick={() => setActivePage((prev) => Math.max(1, prev - 1))}
+            className="w-7 h-7 flex items-center justify-center text-slate-600 hover:text-slate-800 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+            title="Previous Page"
           >
             <MdChevronLeft size={16} />
           </button>
 
-          {[1, 2, 3, 4, 5].map((page) => (
+          {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
             <button
               key={page}
+              type="button"
               onClick={() => setActivePage(page)}
-              className={`w-7 h-7 flex items-center justify-center rounded-lg text-xs transition cursor-pointer font-medium ${
-                activePage === page
+              className={`w-7 h-7 flex items-center justify-center rounded-lg text-xs font-semibold transition cursor-pointer ${
+                currentPage === page
                   ? 'bg-blue-600 text-white font-bold shadow-xs'
                   : 'text-slate-600 hover:bg-slate-100 border border-slate-200'
               }`}
@@ -265,8 +283,11 @@ const StudentsTableSection = ({
           ))}
 
           <button
-            onClick={() => setActivePage(Math.min(5, activePage + 1))}
-            className="w-7 h-7 flex items-center justify-center text-slate-400 hover:text-slate-700 rounded-lg border border-slate-200 hover:bg-slate-50 transition cursor-pointer"
+            type="button"
+            disabled={currentPage === totalPages}
+            onClick={() => setActivePage((prev) => Math.min(totalPages, prev + 1))}
+            className="w-7 h-7 flex items-center justify-center text-slate-600 hover:text-slate-800 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+            title="Next Page"
           >
             <MdChevronRight size={16} />
           </button>

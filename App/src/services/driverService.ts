@@ -9,6 +9,64 @@ export interface DriverVehicleInfo {
   capacity?: string;
 }
 
+export interface DriverProfileData {
+  id: string;
+  name: string;
+  phone: string;
+  license: string;
+  licenseType: string;
+  vehicle: string;
+  route: string;
+  status: string;
+  photoUrl: string | null;
+}
+
+/**
+ * Fetches the driver's full profile including profile image from Supabase `drivers` table.
+ */
+export const getDriverProfile = async (
+  driverId?: string,
+  driverName?: string,
+  schoolId?: string
+): Promise<DriverProfileData | null> => {
+  try {
+    let query = supabase.from('drivers').select('*');
+    if (driverId) {
+      query = query.eq('id', driverId);
+    } else if (driverName) {
+      query = query.eq('name', driverName);
+      if (schoolId) query = query.eq('school_id', schoolId);
+    } else {
+      return null;
+    }
+
+    const { data, error } = await query.maybeSingle();
+    if (error) {
+      console.warn('Error fetching driver profile from Supabase:', error);
+      return null;
+    }
+
+    if (!data) return null;
+
+    const photo = data.photo_url || data.profile_image || null;
+
+    return {
+      id: data.id,
+      name: data.name,
+      phone: data.phone,
+      license: data.license,
+      licenseType: data.license_type || 'Heavy Transport',
+      vehicle: data.vehicle || 'Unassigned',
+      route: data.route || 'Unassigned',
+      status: data.status || 'Online',
+      photoUrl: photo,
+    };
+  } catch (err) {
+    console.warn('getDriverProfile exception:', err);
+    return null;
+  }
+};
+
 /**
  * Fetches the driver's profile, assigned vehicle, and assigned route details from Supabase.
  */

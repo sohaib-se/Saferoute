@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { View, StyleSheet, ScrollView, Alert, Text, TouchableOpacity } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, StyleSheet, ScrollView, Alert, Text, TouchableOpacity, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Header } from '../../components/common/Header';
 import { DriverPersonalInfoCard } from '../../components/screencomponents/driver/profile/DriverPersonalInfoCard';
@@ -9,6 +9,7 @@ import { ForcePasswordChangeModal } from '../../components/screencomponents/driv
 import { useAuth } from '../../context/AuthContext';
 import { useDriverTrip } from '../../context/DriverTripContext';
 import { updateUserPassword } from '../../services/authService';
+import { getDriverProfile, DriverProfileData } from '../../services/driverService';
 import { colors, radii, shadows } from '../../lib/theme';
 
 interface DriverProfileScreenProps {
@@ -28,9 +29,37 @@ export const DriverProfileScreen: React.FC<DriverProfileScreenProps> = ({
     tripNotifications,
   } = useDriverTrip();
 
+  const [driverProfile, setDriverProfile] = useState<DriverProfileData | null>(null);
+  const [driverPhoto, setDriverPhoto] = useState<string | null>(
+    user?.profile?.photo_url || user?.profile?.profile_image || null
+  );
+  const [imageError, setImageError] = useState<boolean>(false);
   const [showPasswordModal, setShowPasswordModal] = useState(mustChangePassword);
 
   const unreadCount = tripNotifications.filter((n) => !n.isRead).length;
+
+  useEffect(() => {
+    let isMounted = true;
+    const loadDriverProfile = async () => {
+      try {
+        const res = await getDriverProfile(user?.userId, user?.name, user?.schoolId);
+        if (isMounted && res) {
+          setDriverProfile(res);
+          if (res.photoUrl) {
+            setDriverPhoto(res.photoUrl);
+            setImageError(false);
+          }
+        }
+      } catch (err) {
+        console.warn('Error fetching driver profile from Supabase:', err);
+      }
+    };
+
+    loadDriverProfile();
+    return () => {
+      isMounted = false;
+    };
+  }, [user?.userId, user?.name, user?.schoolId]);
 
   const handleLogout = () => {
     Alert.alert(
@@ -81,27 +110,63 @@ export const DriverProfileScreen: React.FC<DriverProfileScreenProps> = ({
       />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* 1. Clean Name & Identity Card (No profile or Bg image area) */}
+        {/* 1. Driver Name & Identity Card with Profile Image */}
         <View style={styles.nameCard}>
-          <View style={styles.roleTag}>
-            <Ionicons name="shield-checkmark" size={14} color="#0284C7" />
-            <Text style={styles.roleTagText}>Certified School Driver</Text>
+          <View style={styles.profileHeaderRow}>
+            <View style={styles.avatarWrapper}>
+              {driverPhoto && !imageError ? (
+                <Image
+                  source={{ uri: driverPhoto }}
+                  style={styles.avatarImage}
+                  resizeMode="cover"
+                  onError={() => setImageError(true)}
+                />
+              ) : (
+                <View style={styles.avatarFallback}>
+                  <Ionicons name="person" size={32} color="#0284C7" />
+                </View>
+              )}
+              <View style={styles.onlineStatusBadge} />
+            </View>
+
+            <View style={styles.profileInfoCol}>
+              <View style={styles.roleTag}>
+                <Ionicons name="shield-checkmark" size={13} color="#0284C7" />
+                <Text style={styles.roleTagText}>Certified School Driver</Text>
+              </View>
+              <Text style={styles.userNameText} numberOfLines={1}>
+                {driverProfile?.name || user?.name || ''}
+              </Text>
+              <Text style={styles.userPhoneText}>
+                Phone: {driverProfile?.phone || user?.phone || 'N/A'}
+              </Text>
+            </View>
           </View>
-          <Text style={styles.userNameText}>{user?.name || ''}</Text>
+
+          <View style={styles.nameCardDivider} />
+
           <Text style={styles.userSubText}>
-            Assigned Vehicle: <Text style={styles.boldSubText}>{vehicleName} ({vehiclePlate})</Text>
+            Assigned Vehicle:{' '}
+            <Text style={styles.boldSubText}>
+              {vehicleName} ({vehiclePlate})
+            </Text>
           </Text>
-          <Text style={styles.userPhoneText}>Phone: {user?.phone || 'N/A'}</Text>
         </View>
 
         {/* 2. REQ-D1.3: Personal Info 2-Column Grid Card Scoped to Assigned Vehicle */}
         <DriverPersonalInfoCard
           vehicle={`${vehicleName} (${vehiclePlate})`}
           route={routeTitle}
-          license={user?.profile?.licenseNumber || 'N/A'}
-          licenseType="Heavy Transport (Commercial)"
+          license={
+            driverProfile?.license
+              ? driverProfile.license.startsWith('DL-')
+                ? driverProfile.license
+                : `DL-${driverProfile.license}`
+              : user?.profile?.licenseNumber || 'N/A'
+          }
+          licenseType={driverProfile?.licenseType || 'Heavy Transport (Commercial)'}
           loginId={user?.loginId || ''}
-          phone={user?.phone || 'N/A'}
+          phone={driverProfile?.phone || user?.phone || 'N/A'}
         />
 
         {/* REQ-D1.2: Password Security Card */}
@@ -159,36 +224,88 @@ const styles = StyleSheet.create({
   nameCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: radii.xl,
-    padding: 18,
+    padding: 16,
     borderWidth: 1.5,
     borderColor: '#E6EFF7',
     marginBottom: 14,
     ...shadows.card,
+  },
+  profileHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  avatarWrapper: {
+    position: 'relative',
+    marginRight: 14,
+  },
+  avatarImage: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: '#E2E8F0',
+    borderWidth: 2,
+    borderColor: '#BAE6FD',
+  },
+  avatarFallback: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: '#F0F9FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: '#BAE6FD',
+  },
+  onlineStatusBadge: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    backgroundColor: '#10B981',
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+  },
+  profileInfoCol: {
+    flex: 1,
+    justifyContent: 'center',
   },
   roleTag: {
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
     backgroundColor: '#F0F9FF',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 3.5,
     borderRadius: radii.full,
-    gap: 5,
-    marginBottom: 8,
+    gap: 4,
+    marginBottom: 5,
     borderWidth: 1,
     borderColor: '#BAE6FD',
   },
   roleTagText: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '700',
     color: '#0284C7',
   },
   userNameText: {
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: '800',
     color: '#0F172A',
     letterSpacing: -0.4,
-    marginBottom: 4,
+    marginBottom: 2,
+  },
+  userPhoneText: {
+    fontSize: 12,
+    color: '#64748B',
+    fontWeight: '500',
+  },
+  nameCardDivider: {
+    height: 1,
+    backgroundColor: '#F1F5F9',
+    marginBottom: 10,
   },
   userSubText: {
     fontSize: 13,
@@ -199,11 +316,6 @@ const styles = StyleSheet.create({
   boldSubText: {
     fontWeight: '700',
     color: '#1E293B',
-  },
-  userPhoneText: {
-    fontSize: 12.5,
-    color: '#64748B',
-    fontWeight: '500',
   },
   securityCard: {
     backgroundColor: '#FFFFFF',
