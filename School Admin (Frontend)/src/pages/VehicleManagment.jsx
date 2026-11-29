@@ -25,17 +25,17 @@ const VehicleManagment = ({
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
 
-  const fetchVehiclesList = useCallback(async () => {
+  const fetchVehiclesList = useCallback(async (force = false) => {
     try {
       setLoading(true);
       setError(null);
       const [vehiclesData, driversData, routesData] = await Promise.all([
-        getVehicles(true),
-        getDrivers(true).catch((err) => {
+        getVehicles(force),
+        getDrivers(force).catch((err) => {
           console.warn('Could not fetch drivers:', err);
           return [];
         }),
-        getRoutes(true).catch((err) => {
+        getRoutes(force).catch((err) => {
           console.warn('Could not fetch routes:', err);
           return [];
         }),

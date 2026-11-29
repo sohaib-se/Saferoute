@@ -30,12 +30,12 @@ const ParentManagment = ({
   const [loading, setLoading] = useState(!externalParents);
   const [_error, setError] = useState(null);
 
-  const fetchParentsList = useCallback(async () => {
+  const fetchParentsList = useCallback(async (force = false) => {
     if (externalParents) return;
     try {
       setLoading(true);
       setError(null);
-      const data = await getParents(true);
+      const data = await getParents(force);
       setParents(data);
     } catch (err) {
       console.error('Error fetching parents:', err);
@@ -58,7 +58,7 @@ const ParentManagment = ({
 
     const loadStudents = async () => {
       try {
-        const studentData = await getStudents(true);
+        const studentData = await getStudents(false);
         if (studentData && studentData.length > 0) {
           setStudents(studentData);
         }

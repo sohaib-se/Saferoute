@@ -1,18 +1,10 @@
 import { supabase } from '../lib/supabaseClient';
 import { getCurrentSchoolId } from '../lib/session';
 import { clearDriversCache } from './driversService';
-
-let vehiclesCache = {
-  data: null,
-  timestamp: 0,
-  schoolId: null,
-};
-let vehiclesInFlight = null;
-const CACHE_TTL_MS = 3 * 60 * 1000; // 3 minutes
+import { fetchWithCache, invalidateCache } from './cacheEngine';
 
 export const clearVehiclesCache = () => {
-  vehiclesCache = { data: null, timestamp: 0, schoolId: null };
-  vehiclesInFlight = null;
+  invalidateCache('vehicles');
 };
 
 export const getVehicles = async (forceRefresh = false) => {
@@ -21,22 +13,9 @@ export const getVehicles = async (forceRefresh = false) => {
     throw new Error('No active school session found. Please sign in again.');
   }
 
-  const isCacheValid =
-    !forceRefresh &&
-    vehiclesCache.data &&
-    vehiclesCache.schoolId === schoolId &&
-    Date.now() - vehiclesCache.timestamp < CACHE_TTL_MS;
-
-  if (isCacheValid) {
-    return vehiclesCache.data;
-  }
-
-  if (!forceRefresh && vehiclesInFlight) {
-    return vehiclesInFlight;
-  }
-
-  vehiclesInFlight = (async () => {
-    try {
+  return fetchWithCache(
+    'vehicles',
+    async () => {
       const { data, error } = await supabase
         .from('vehicles')
         .select('*')
@@ -95,19 +74,10 @@ export const getVehicles = async (forceRefresh = false) => {
         };
       });
 
-      vehiclesCache = {
-        data: formatted,
-        timestamp: Date.now(),
-        schoolId,
-      };
-
       return formatted;
-    } finally {
-      vehiclesInFlight = null;
-    }
-  })();
-
-  return vehiclesInFlight;
+    },
+    { memoryTtl: 3 * 60 * 1000, persist: true, forceRefresh }
+  );
 };
 
 export const addVehicle = async (vehicleData) => {

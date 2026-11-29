@@ -2,18 +2,10 @@ import { supabase } from '../lib/supabaseClient';
 import { getCurrentSchoolId } from '../lib/session';
 import { clearParentsCache } from './parentsService';
 import { deleteStudentPhoto } from './storageService';
-
-let studentsCache = {
-  data: null,
-  timestamp: 0,
-  schoolId: null,
-};
-let studentsInFlight = null;
-const CACHE_TTL_MS = 3 * 60 * 1000; // 3 minutes
+import { fetchWithCache, invalidateCache } from './cacheEngine';
 
 export const clearStudentsCache = () => {
-  studentsCache = { data: null, timestamp: 0, schoolId: null };
-  studentsInFlight = null;
+  invalidateCache('students');
 };
 
 export const getStudents = async (forceRefresh = false) => {
@@ -22,22 +14,9 @@ export const getStudents = async (forceRefresh = false) => {
     throw new Error('No active school session found. Please sign in again.');
   }
 
-  const isCacheValid =
-    !forceRefresh &&
-    studentsCache.data &&
-    studentsCache.schoolId === schoolId &&
-    Date.now() - studentsCache.timestamp < CACHE_TTL_MS;
-
-  if (isCacheValid) {
-    return studentsCache.data;
-  }
-
-  if (!forceRefresh && studentsInFlight) {
-    return studentsInFlight;
-  }
-
-  studentsInFlight = (async () => {
-    try {
+  return fetchWithCache(
+    'students',
+    async () => {
       const { data, error } = await supabase
         .from('students')
         .select('*')
@@ -89,19 +68,10 @@ export const getStudents = async (forceRefresh = false) => {
         };
       });
 
-      studentsCache = {
-        data: formatted,
-        timestamp: Date.now(),
-        schoolId,
-      };
-
       return formatted;
-    } finally {
-      studentsInFlight = null;
-    }
-  })();
-
-  return studentsInFlight;
+    },
+    { memoryTtl: 3 * 60 * 1000, persist: true, forceRefresh }
+  );
 };
 
 export const addStudent = async (studentData) => {

@@ -23,12 +23,12 @@ const Trips = ({
   const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
   const [isLocateModalOpen, setIsLocateModalOpen] = useState(false);
 
-  // Fetch real trips from database
-  const fetchTripsList = useCallback(async () => {
+  // Fetch real trips from database (cached for instant navigation)
+  const fetchTripsList = useCallback(async (force = false) => {
     try {
       setLoading(true);
       setError(null);
-      const data = await getTrips();
+      const data = await getTrips(null, force);
       setTrips(data);
     } catch (err) {
       console.error('Failed to load trips from database:', err);
@@ -39,7 +39,7 @@ const Trips = ({
   }, []);
 
   useEffect(() => {
-    fetchTripsList();
+    fetchTripsList(false);
 
     // Supabase Realtime subscription: updates admin page whenever a driver starts, picks up, or finishes
     const channel = supabase
@@ -48,14 +48,14 @@ const Trips = ({
         'postgres_changes',
         { event: '*', schema: 'public', table: 'trips' },
         () => {
-          fetchTripsList();
+          fetchTripsList(true);
         }
       )
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'trip_attendance' },
         () => {
-          fetchTripsList();
+          fetchTripsList(true);
         }
       )
       .subscribe();

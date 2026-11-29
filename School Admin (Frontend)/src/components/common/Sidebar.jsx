@@ -15,6 +15,7 @@ import {
 } from 'react-icons/md';
 import { supabase } from '../../lib/supabaseClient';
 import { getCurrentSchoolId } from '../../lib/session';
+import { getUnreadNotificationCount } from '../../services/notificationsService';
 import safeRouteLogo from '../../assets/logo.png';
 
 const isValidUUID = (val) =>
@@ -24,7 +25,7 @@ const Sidebar = ({ onLogout, currentPage = 'Dashboard', onNavigate }) => {
   const [activeSosCount, setActiveSosCount] = useState(0);
   const [unreadNotifCount, setUnreadNotifCount] = useState(0);
 
-  const fetchBadgeCounts = async () => {
+  const fetchBadgeCounts = async (forceRefresh = false) => {
     try {
       const schoolId = getCurrentSchoolId();
 
@@ -43,21 +44,9 @@ const Sidebar = ({ onLogout, currentPage = 'Dashboard', onNavigate }) => {
         setActiveSosCount(sosCount);
       }
 
-      // 2. Live unread admin notifications count
-      let notifQuery = supabase
-        .from('notifications')
-        .select('*', { count: 'exact', head: true })
-        .eq('is_read', false)
-        .in('recipient_type', ['admin', 'all']);
-
-      if (isValidUUID(schoolId)) {
-        notifQuery = notifQuery.or(`school_id.eq.${schoolId},school_id.is.null`);
-      }
-
-      const { count: notifCount, error: notifErr } = await notifQuery;
-      if (!notifErr && typeof notifCount === 'number') {
-        setUnreadNotifCount(notifCount);
-      }
+      // 2. Live unread admin notifications count (cached)
+      const notifCount = await getUnreadNotificationCount(forceRefresh);
+      setUnreadNotifCount(notifCount);
     } catch (e) {
       console.warn('Failed to fetch sidebar badge counts:', e);
     }
@@ -66,14 +55,14 @@ const Sidebar = ({ onLogout, currentPage = 'Dashboard', onNavigate }) => {
   useEffect(() => {
     fetchBadgeCounts();
 
-    // 5s interval polling
-    const interval = setInterval(fetchBadgeCounts, 5000);
+    // 10s interval polling
+    const interval = setInterval(fetchBadgeCounts, 10000);
 
     // Real-time listener for SOS alerts
     const sosChannel = supabase
       .channel('sidebar:sos_badges')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'sos_alerts' }, () => {
-        fetchBadgeCounts();
+        fetchBadgeCounts(true);
       })
       .subscribe();
 
@@ -81,7 +70,7 @@ const Sidebar = ({ onLogout, currentPage = 'Dashboard', onNavigate }) => {
     const notifChannel = supabase
       .channel('sidebar:notif_badges')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications' }, () => {
-        fetchBadgeCounts();
+        fetchBadgeCounts(true);
       })
       .subscribe();
 

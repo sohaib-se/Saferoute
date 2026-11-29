@@ -44,14 +44,14 @@ const LiveTracking = ({
         let driversData = [];
 
         try {
-          vehiclesData = await getVehicles(true);
+          vehiclesData = await getVehicles(false);
         } catch {
           const { data } = await supabase.from('vehicles').select('*');
           vehiclesData = data || [];
         }
 
         try {
-          driversData = await getDrivers(true);
+          driversData = await getDrivers(false);
         } catch {
           const { data } = await supabase.from('drivers').select('*');
           driversData = data || [];
