@@ -23,6 +23,7 @@ const ParentsTableSection = ({
   onEditParent,
   onDeleteParent,
 }) => {
+  const ITEMS_PER_PAGE = 10;
   const [searchTerm, setSearchTerm] = useState('');
   const [activePage, setActivePage] = useState(1);
 
@@ -36,6 +37,17 @@ const ParentsTableSection = ({
       (parent.children || []).some((c) => (c.name || '').toLowerCase().includes(term))
     );
   });
+
+  const totalPages = Math.max(1, Math.ceil(filteredParents.length / ITEMS_PER_PAGE));
+  const currentPage = Math.min(activePage, totalPages);
+  const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+  const endIndex = Math.min(startIndex + ITEMS_PER_PAGE, filteredParents.length);
+  const paginatedParents = filteredParents.slice(startIndex, endIndex);
+
+  const handleSearchChange = (e) => {
+    setSearchTerm(e.target.value);
+    setActivePage(1);
+  };
 
   const handleExport = () => {
     const jsonString = `data:text/json;charset=utf-8,${encodeURIComponent(
@@ -70,7 +82,7 @@ const ParentsTableSection = ({
                 className="w-full pl-9 pr-3.5 py-2 text-xs bg-slate-50/70 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500 focus:bg-white text-slate-800 placeholder-slate-400 transition-all font-sans"
                 placeholder="Search parent, phone, child..."
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={handleSearchChange}
               />
             </div>
 
@@ -119,11 +131,11 @@ const ParentsTableSection = ({
                   </div>
                 </td>
               </tr>
-            ) : filteredParents.length > 0 ? (
-              filteredParents.map((parent, idx) => (
+            ) : paginatedParents.length > 0 ? (
+              paginatedParents.map((parent, idx) => (
                 <tr key={parent.id || parent.phone + idx} className="hover:bg-slate-50/60 transition-colors">
                   <td className="py-3.5 px-4 text-center text-slate-400 font-medium">
-                    {parent.num || idx + 1}
+                    {startIndex + idx + 1}
                   </td>
                   <td className="py-3.5 px-4">
                     <div className={`w-8 h-8 rounded-full ${parent.avatarBg || 'bg-blue-100 text-blue-600'} font-bold flex items-center justify-center text-xs`}>
@@ -215,22 +227,26 @@ const ParentsTableSection = ({
       {/* Table Pagination Footer */}
       <div className="px-6 py-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
         <div>
-          Showing <span className="font-semibold text-slate-700">1</span> to <span className="font-semibold text-slate-700">{filteredParents.length}</span> of <span className="font-semibold text-slate-700">{parentsList.length}</span> parents
+          Showing <span className="font-semibold text-slate-700">{filteredParents.length > 0 ? startIndex + 1 : 0}</span> to <span className="font-semibold text-slate-700">{endIndex}</span> of <span className="font-semibold text-slate-700">{filteredParents.length}</span> parents
         </div>
-        <div className="inline-flex items-center gap-1.5">
+        <div className="inline-flex items-center gap-1.5 font-medium">
           <button
-            onClick={() => setActivePage(Math.max(1, activePage - 1))}
-            className="w-7 h-7 rounded-lg border border-slate-200 text-slate-400 hover:text-slate-700 hover:bg-slate-50 flex items-center justify-center transition cursor-pointer"
+            type="button"
+            disabled={currentPage === 1}
+            onClick={() => setActivePage((prev) => Math.max(1, prev - 1))}
+            className="w-7 h-7 rounded-lg border border-slate-200 text-slate-600 hover:text-slate-800 hover:bg-slate-50 flex items-center justify-center transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            title="Previous Page"
           >
             <MdChevronLeft size={16} />
           </button>
 
-          {[1, 2, 3, 4, 5].map((page) => (
+          {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
             <button
               key={page}
+              type="button"
               onClick={() => setActivePage(page)}
-              className={`w-7 h-7 rounded-lg text-xs transition cursor-pointer font-medium ${
-                activePage === page
+              className={`w-7 h-7 rounded-lg text-xs transition cursor-pointer font-semibold ${
+                currentPage === page
                   ? 'bg-blue-600 text-white font-bold shadow-xs'
                   : 'border border-slate-200 text-slate-600 hover:bg-slate-100'
               }`}
@@ -240,8 +256,11 @@ const ParentsTableSection = ({
           ))}
 
           <button
-            onClick={() => setActivePage(Math.min(5, activePage + 1))}
-            className="w-7 h-7 rounded-lg border border-slate-200 text-slate-400 hover:text-slate-700 hover:bg-slate-50 flex items-center justify-center transition cursor-pointer"
+            type="button"
+            disabled={currentPage === totalPages}
+            onClick={() => setActivePage((prev) => Math.min(totalPages, prev + 1))}
+            className="w-7 h-7 rounded-lg border border-slate-200 text-slate-600 hover:text-slate-800 hover:bg-slate-50 flex items-center justify-center transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            title="Next Page"
           >
             <MdChevronRight size={16} />
           </button>

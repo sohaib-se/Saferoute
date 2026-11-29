@@ -191,6 +191,7 @@ const VehiclesTableSection = ({
   onEditVehicle,
   onDeleteVehicle,
 }) => {
+  const ITEMS_PER_PAGE = 10;
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('All Statuses');
   const [routeFilter, setRouteFilter] = useState('All Routes');
@@ -216,6 +217,27 @@ const VehiclesTableSection = ({
 
     return matchesSearch && matchesStatus && matchesRoute;
   });
+
+  const totalPages = Math.max(1, Math.ceil(filteredVehicles.length / ITEMS_PER_PAGE));
+  const currentPage = Math.min(activePage, totalPages);
+  const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+  const endIndex = Math.min(startIndex + ITEMS_PER_PAGE, filteredVehicles.length);
+  const paginatedVehicles = filteredVehicles.slice(startIndex, endIndex);
+
+  const handleSearchChange = (e) => {
+    setSearchTerm(e.target.value);
+    setActivePage(1);
+  };
+
+  const handleStatusFilterChange = (e) => {
+    setStatusFilter(e.target.value);
+    setActivePage(1);
+  };
+
+  const handleRouteFilterChange = (e) => {
+    setRouteFilter(e.target.value);
+    setActivePage(1);
+  };
 
   const handleExport = () => {
     const jsonString = `data:text/json;charset=utf-8,${encodeURIComponent(
@@ -253,7 +275,7 @@ const VehiclesTableSection = ({
                 className="w-full pl-9 pr-3.5 py-2 text-xs rounded-xl border border-slate-200 text-slate-800 bg-slate-50/70 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white font-sans transition-all"
                 placeholder="Search vehicle..."
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={handleSearchChange}
               />
             </div>
           </div>
@@ -264,7 +286,7 @@ const VehiclesTableSection = ({
             <div className="relative">
               <select
                 value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
+                onChange={handleStatusFilterChange}
                 className="appearance-none pl-3.5 pr-8 py-2 text-xs rounded-xl border border-slate-200 text-slate-700 bg-white hover:bg-slate-50 focus:outline-none focus:border-blue-500 cursor-pointer font-medium shadow-2xs"
               >
                 <option value="All Statuses">All Statuses</option>
@@ -280,7 +302,7 @@ const VehiclesTableSection = ({
             <div className="relative">
               <select
                 value={routeFilter}
-                onChange={(e) => setRouteFilter(e.target.value)}
+                onChange={handleRouteFilterChange}
                 className="appearance-none pl-3.5 pr-8 py-2 text-xs rounded-xl border border-slate-200 text-slate-700 bg-white hover:bg-slate-50 focus:outline-none focus:border-blue-500 cursor-pointer font-medium shadow-2xs"
               >
                 <option value="All Routes">All Routes</option>
@@ -340,10 +362,10 @@ const VehiclesTableSection = ({
                   </div>
                 </td>
               </tr>
-            ) : filteredVehicles.length > 0 ? (
-              filteredVehicles.map((vehicle, idx) => (
-                <tr key={vehicle.num || idx} className="hover:bg-slate-50/60 transition-colors">
-                  <td className="py-3.5 px-4 text-center text-slate-400 font-medium">{vehicle.num || idx + 1}</td>
+            ) : paginatedVehicles.length > 0 ? (
+              paginatedVehicles.map((vehicle, idx) => (
+                <tr key={vehicle.id || vehicle.num || idx} className="hover:bg-slate-50/60 transition-colors">
+                  <td className="py-3.5 px-4 text-center text-slate-400 font-medium">{startIndex + idx + 1}</td>
                   <td className="py-3.5 px-4">
                     <div className="flex items-center gap-3">
                       <div className={`w-9 h-9 rounded-xl ${vehicle.badgeStyle || 'bg-blue-50 border border-blue-200/60 text-blue-600'} font-bold flex items-center justify-center text-xs shrink-0`}>
@@ -433,26 +455,27 @@ const VehiclesTableSection = ({
       </div>
 
       {/* Pagination Footer */}
-      <div className="px-6 py-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+      <div className="px-6 py-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
         <div>
-          Showing <span className="font-semibold text-slate-700">1</span> to <span className="font-semibold text-slate-700">{filteredVehicles.length}</span> of <span className="font-semibold text-slate-700">{vehiclesList.length}</span> vehicles
+          Showing <span className="font-semibold text-slate-700">{filteredVehicles.length > 0 ? startIndex + 1 : 0}</span> to <span className="font-semibold text-slate-700">{endIndex}</span> of <span className="font-semibold text-slate-700">{filteredVehicles.length}</span> vehicles
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 font-medium">
           <button
             type="button"
-            disabled={activePage === 1}
+            disabled={currentPage === 1}
             onClick={() => setActivePage((prev) => Math.max(1, prev - 1))}
-            className="w-7 h-7 rounded-lg border border-slate-200 bg-white text-slate-400 hover:text-slate-700 hover:bg-slate-50 flex items-center justify-center transition disabled:opacity-50 cursor-pointer"
+            className="w-7 h-7 rounded-lg border border-slate-200 bg-white text-slate-600 hover:text-slate-800 hover:bg-slate-50 flex items-center justify-center transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            title="Previous Page"
           >
             <MdChevronLeft size={16} />
           </button>
-          {[1, 2, 3, 4].map((page) => (
+          {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
             <button
               key={page}
               type="button"
               onClick={() => setActivePage(page)}
-              className={`w-7 h-7 rounded-lg font-medium flex items-center justify-center transition cursor-pointer ${
-                activePage === page
+              className={`w-7 h-7 rounded-lg font-semibold text-xs flex items-center justify-center transition cursor-pointer ${
+                currentPage === page
                   ? 'bg-blue-600 text-white font-bold shadow-xs'
                   : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
               }`}
@@ -462,9 +485,10 @@ const VehiclesTableSection = ({
           ))}
           <button
             type="button"
-            disabled={activePage === 4}
-            onClick={() => setActivePage((prev) => Math.min(4, prev + 1))}
-            className="w-7 h-7 rounded-lg border border-slate-200 bg-white text-slate-400 hover:text-slate-700 hover:bg-slate-50 flex items-center justify-center transition disabled:opacity-50 cursor-pointer"
+            disabled={currentPage === totalPages}
+            onClick={() => setActivePage((prev) => Math.min(totalPages, prev + 1))}
+            className="w-7 h-7 rounded-lg border border-slate-200 bg-white text-slate-600 hover:text-slate-800 hover:bg-slate-50 flex items-center justify-center transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            title="Next Page"
           >
             <MdChevronRight size={16} />
           </button>

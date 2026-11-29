@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   MdDirectionsBus,
   MdCheckCircle,
@@ -22,6 +22,10 @@ const NotificationsListSection = ({
   onDeleteNotification,
 }) => {
   const [activePage, setActivePage] = useState(1);
+
+  useEffect(() => {
+    setActivePage(1);
+  }, [activeTab]);
 
   const filteredNotifications = notificationsList.filter((item) => {
     if (activeTab === 'All') return true;
@@ -117,42 +121,40 @@ const NotificationsListSection = ({
       {filteredNotifications.length > 0 && (
         <footer className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2 text-xs text-slate-500">
           <div>
-            Showing <span className="font-semibold text-slate-700">{startIndex + 1}</span> to <span className="font-semibold text-slate-700">{Math.min(startIndex + PAGE_SIZE, filteredNotifications.length)}</span> of <span className="font-semibold text-slate-700">{filteredNotifications.length}</span> notifications
+            Showing <span className="font-semibold text-slate-700">{filteredNotifications.length > 0 ? startIndex + 1 : 0}</span> to <span className="font-semibold text-slate-700">{Math.min(startIndex + PAGE_SIZE, filteredNotifications.length)}</span> of <span className="font-semibold text-slate-700">{filteredNotifications.length}</span> notifications
           </div>
-          {totalPages > 1 && (
-            <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={currentPage === 1}
+              onClick={() => setActivePage((prev) => Math.max(1, prev - 1))}
+              className="w-7 h-7 flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition disabled:opacity-50 cursor-pointer"
+            >
+              <MdChevronLeft size={16} />
+            </button>
+            {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
               <button
+                key={page}
                 type="button"
-                disabled={currentPage === 1}
-                onClick={() => setActivePage((prev) => Math.max(1, prev - 1))}
-                className="w-7 h-7 flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition disabled:opacity-50 cursor-pointer"
+                onClick={() => setActivePage(page)}
+                className={`w-7 h-7 flex items-center justify-center rounded-lg text-xs font-semibold transition cursor-pointer ${
+                  currentPage === page
+                    ? 'bg-blue-600 text-white shadow-xs'
+                    : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                }`}
               >
-                <MdChevronLeft size={16} />
+                {page}
               </button>
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
-                <button
-                  key={page}
-                  type="button"
-                  onClick={() => setActivePage(page)}
-                  className={`w-7 h-7 flex items-center justify-center rounded-lg text-xs font-semibold transition cursor-pointer ${
-                    currentPage === page
-                      ? 'bg-blue-600 text-white shadow-xs'
-                      : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
-                  }`}
-                >
-                  {page}
-                </button>
-              ))}
-              <button
-                type="button"
-                disabled={currentPage === totalPages}
-                onClick={() => setActivePage((prev) => Math.min(totalPages, prev + 1))}
-                className="w-7 h-7 flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition disabled:opacity-50 cursor-pointer"
-              >
-                <MdChevronRight size={16} />
-              </button>
-            </div>
-          )}
+            ))}
+            <button
+              type="button"
+              disabled={currentPage === totalPages}
+              onClick={() => setActivePage((prev) => Math.min(totalPages, prev + 1))}
+              className="w-7 h-7 flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition disabled:opacity-50 cursor-pointer"
+            >
+              <MdChevronRight size={16} />
+            </button>
+          </div>
         </footer>
       )}
     </div>

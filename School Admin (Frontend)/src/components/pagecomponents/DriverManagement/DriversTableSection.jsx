@@ -145,6 +145,7 @@ const DriversTableSection = ({
   onDeleteDriver,
   onViewCredentials,
 }) => {
+  const ITEMS_PER_PAGE = 10;
   const [searchTerm, setSearchTerm] = useState('');
   const [activePage, setActivePage] = useState(1);
 
@@ -160,6 +161,17 @@ const DriversTableSection = ({
       (driver.routeSub || '').toLowerCase().includes(term)
     );
   });
+
+  const totalPages = Math.max(1, Math.ceil(filteredDrivers.length / ITEMS_PER_PAGE));
+  const currentPage = Math.min(activePage, totalPages);
+  const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+  const endIndex = Math.min(startIndex + ITEMS_PER_PAGE, filteredDrivers.length);
+  const paginatedDrivers = filteredDrivers.slice(startIndex, endIndex);
+
+  const handleSearchChange = (e) => {
+    setSearchTerm(e.target.value);
+    setActivePage(1);
+  };
 
   const handleExport = () => {
     const jsonString = `data:text/json;charset=utf-8,${encodeURIComponent(
@@ -197,7 +209,7 @@ const DriversTableSection = ({
                 className="w-full pl-9 pr-3.5 py-2 bg-slate-50/70 border border-slate-200 text-slate-800 placeholder:text-slate-400 rounded-xl text-xs focus:outline-none focus:border-blue-500 focus:bg-white transition-all font-sans"
                 placeholder="Search driver, license, phone..."
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={handleSearchChange}
               />
             </div>
 
@@ -251,14 +263,14 @@ const DriversTableSection = ({
                   </div>
                 </td>
               </tr>
-            ) : filteredDrivers.length > 0 ? (
-              filteredDrivers.map((driver, index) => (
+            ) : paginatedDrivers.length > 0 ? (
+              paginatedDrivers.map((driver, index) => (
                 <tr
-                  key={driver.num || index}
+                  key={driver.id || driver.num || index}
                   className="hover:bg-slate-50/60 transition-colors"
                 >
                   <td className="py-3.5 px-4 text-center font-medium text-slate-400">
-                    {driver.num || index + 1}
+                    {startIndex + index + 1}
                   </td>
                   <td className="py-3.5 px-4">
                     <div className="flex items-center gap-2.5">
@@ -383,27 +395,27 @@ const DriversTableSection = ({
       {/* Bottom Pagination Section */}
       <div className="px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-3 bg-white border-t border-slate-100 text-xs text-slate-500">
         <span>
-          Showing <span className="font-semibold text-slate-900">1</span> to{' '}
-          <span className="font-semibold text-slate-900">{filteredDrivers.length}</span> of{' '}
-          <span className="font-semibold text-slate-900">{driversList.length}</span> drivers
+          Showing <span className="font-semibold text-slate-900">{filteredDrivers.length > 0 ? startIndex + 1 : 0}</span> to{' '}
+          <span className="font-semibold text-slate-900">{endIndex}</span> of{' '}
+          <span className="font-semibold text-slate-900">{filteredDrivers.length}</span> drivers
         </span>
         <div className="flex items-center gap-1.5 font-medium">
           <button
             type="button"
-            disabled={activePage === 1}
+            disabled={currentPage === 1}
             onClick={() => setActivePage((prev) => Math.max(1, prev - 1))}
-            className="w-7 h-7 rounded-lg border border-slate-200 flex items-center justify-center text-slate-600 hover:bg-slate-50 disabled:opacity-50 cursor-pointer transition"
+            className="w-7 h-7 rounded-lg border border-slate-200 flex items-center justify-center text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition"
             title="Previous Page"
           >
             <MdChevronLeft className="w-4 h-4" />
           </button>
-          {[1, 2, 3, 4].map((page) => (
+          {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
             <button
               key={page}
               type="button"
               onClick={() => setActivePage(page)}
               className={`w-7 h-7 rounded-lg font-semibold text-xs flex items-center justify-center cursor-pointer transition ${
-                activePage === page
+                currentPage === page
                   ? 'bg-blue-600 text-white font-bold shadow-xs'
                   : 'border border-slate-200 text-slate-600 hover:bg-slate-100'
               }`}
@@ -413,9 +425,9 @@ const DriversTableSection = ({
           ))}
           <button
             type="button"
-            disabled={activePage === 4}
-            onClick={() => setActivePage((prev) => Math.min(4, prev + 1))}
-            className="w-7 h-7 rounded-lg border border-slate-200 flex items-center justify-center text-slate-600 hover:bg-slate-50 disabled:opacity-50 cursor-pointer transition"
+            disabled={currentPage === totalPages}
+            onClick={() => setActivePage((prev) => Math.min(totalPages, prev + 1))}
+            className="w-7 h-7 rounded-lg border border-slate-200 flex items-center justify-center text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition"
             title="Next Page"
           >
             <MdChevronRight className="w-4 h-4" />

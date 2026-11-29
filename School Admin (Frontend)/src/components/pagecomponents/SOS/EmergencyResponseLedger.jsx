@@ -7,6 +7,8 @@ import {
   MdCheckCircle,
   MdFileDownload,
   MdDeleteOutline,
+  MdChevronLeft,
+  MdChevronRight,
 } from 'react-icons/md';
 
 const EmergencyResponseLedger = ({
@@ -15,6 +17,7 @@ const EmergencyResponseLedger = ({
   onCheckLocation,
   onDeleteAlert,
 }) => {
+  const ITEMS_PER_PAGE = 10;
   const [activeTab, setActiveTab] = useState('All Alerts');
   const [searchQuery, setSearchQuery] = useState('');
   const [page, setPage] = useState(1);
@@ -90,6 +93,22 @@ const EmergencyResponseLedger = ({
     return true;
   });
 
+  const totalPages = Math.max(1, Math.ceil(filteredData.length / ITEMS_PER_PAGE));
+  const currentPage = Math.min(page, totalPages);
+  const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+  const endIndex = Math.min(startIndex + ITEMS_PER_PAGE, filteredData.length);
+  const paginatedData = filteredData.slice(startIndex, endIndex);
+
+  const handleTabChange = (tabName) => {
+    setActiveTab(tabName);
+    setPage(1);
+  };
+
+  const handleSearchChange = (e) => {
+    setSearchQuery(e.target.value);
+    setPage(1);
+  };
+
   const handleExport = () => {
     const jsonString = `data:text/json;charset=utf-8,${encodeURIComponent(
       JSON.stringify(filteredData, null, 2)
@@ -128,7 +147,7 @@ const EmergencyResponseLedger = ({
                 className="w-full pl-9 pr-3.5 py-2 text-xs bg-slate-50/70 border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500 focus:bg-white text-slate-800 placeholder-slate-400 transition-all font-sans"
                 placeholder="Search by ID, Bus, Driver, Parent..."
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={handleSearchChange}
               />
             </div>
 
@@ -155,7 +174,7 @@ const EmergencyResponseLedger = ({
             return (
               <button
                 key={tab.name}
-                onClick={() => setActiveTab(tab.name)}
+                onClick={() => handleTabChange(tab.name)}
                 className={`px-3.5 py-1.5 rounded-xl text-xs transition-colors cursor-pointer ${
                   isActive
                     ? 'bg-blue-50 text-blue-700 font-bold border border-blue-200'
@@ -190,7 +209,7 @@ const EmergencyResponseLedger = ({
                 </td>
               </tr>
             ) : (
-              filteredData.map((row) => (
+              paginatedData.map((row, idx) => (
                 <tr
                   key={row.realId}
                   className={`transition-colors ${
@@ -204,7 +223,7 @@ const EmergencyResponseLedger = ({
                       row.isCriticalRow ? 'text-red-600' : 'text-slate-400'
                     }`}
                   >
-                    {row.num}
+                    {startIndex + idx + 1}
                   </td>
 
                   <td className="py-3.5 px-5">
@@ -334,26 +353,40 @@ const EmergencyResponseLedger = ({
       </div>
 
       {/* Pagination Footer */}
-      <div className="p-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-        <span>
-          Showing {filteredData.length} of {filteredData.length} Recorded Incident{filteredData.length === 1 ? '' : 's'}
-        </span>
-        <div className="flex items-center gap-1 font-medium">
+      <div className="px-6 py-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+        <div>
+          Showing <span className="font-semibold text-slate-700">{filteredData.length > 0 ? startIndex + 1 : 0}</span> to <span className="font-semibold text-slate-700">{endIndex}</span> of <span className="font-semibold text-slate-700">{filteredData.length}</span> recorded incidents
+        </div>
+        <div className="flex items-center gap-1.5">
           <button
-            disabled={page === 1}
+            type="button"
+            disabled={currentPage === 1}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
-            className="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 disabled:opacity-50 cursor-pointer transition-colors"
+            className="w-7 h-7 rounded-lg border border-slate-200 bg-white text-slate-400 hover:text-slate-700 hover:bg-slate-50 flex items-center justify-center transition disabled:opacity-50 cursor-pointer"
           >
-            Prev
+            <MdChevronLeft size={16} />
           </button>
-          <span className="px-3 py-1 rounded-lg bg-blue-600 text-white font-bold text-xs">
-            {page}
-          </span>
+          {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => (
+            <button
+              key={pageNum}
+              type="button"
+              onClick={() => setPage(pageNum)}
+              className={`w-7 h-7 rounded-lg font-medium flex items-center justify-center transition cursor-pointer ${
+                currentPage === pageNum
+                  ? 'bg-blue-600 text-white font-bold shadow-xs'
+                  : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              {pageNum}
+            </button>
+          ))}
           <button
-            disabled={true}
-            className="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 disabled:opacity-50 cursor-pointer transition-colors"
+            type="button"
+            disabled={currentPage === totalPages}
+            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            className="w-7 h-7 rounded-lg border border-slate-200 bg-white text-slate-400 hover:text-slate-700 hover:bg-slate-50 flex items-center justify-center transition disabled:opacity-50 cursor-pointer"
           >
-            Next
+            <MdChevronRight size={16} />
           </button>
         </div>
       </div>

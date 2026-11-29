@@ -23,7 +23,7 @@ const TripsTableSection = ({
   const [dateFilter, setDateFilter] = useState('All Dates');
   const [statusFilter, setStatusFilter] = useState('All Statuses');
   const [currentPageNum, setCurrentPageNum] = useState(1);
-  const itemsPerPage = 8;
+  const itemsPerPage = 10;
 
   // Filtering
   const filteredTrips = tripsList.filter((trip) => {
