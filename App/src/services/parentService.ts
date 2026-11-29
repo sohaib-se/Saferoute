@@ -23,6 +23,7 @@ export interface AssignedDriverDetails {
   plateNumber: string;
   licenseNumber: string;
   route: string;
+  photoUrl?: string;
 }
 
 // Cache TTLs
@@ -369,6 +370,7 @@ const _fetchFreshDriverDetails = async (
       plateNumber: vehicleData?.reg_no || 'N/A',
       licenseNumber: driverData?.license ? `DL-${driverData.license}` : 'N/A',
       route: route || driverData?.route || vehicleData?.route || 'Assigned Route',
+      photoUrl: driverData?.photo_url || driverData?.profile_image || undefined,
     };
 
     setCache(cacheKey, result);
