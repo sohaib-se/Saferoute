@@ -1,5 +1,10 @@
 import { supabase } from '../lib/supabaseClient';
 import { getCurrentSchoolId, getCurrentUser } from '../lib/session';
+import { fetchWithCache, invalidateCache } from './cacheEngine';
+
+export const clearSchoolProfileCache = () => {
+  invalidateCache('school_profile');
+};
 
 export const DEFAULT_SCHOOL_PROFILE = {
   schoolName: 'SafeRoute International Academy',
@@ -34,97 +39,104 @@ export const DEFAULT_ADMIN = {
 /**
  * Loads the active school's profile, admin credentials, fleet preferences,
  * and live system metrics directly from Supabase.
+ * Results are cached (in-memory 10 min, localStorage 1 hour) for instant navigation.
  */
-export const getSchoolProfile = async () => {
-  const schoolId = getCurrentSchoolId();
-  const sessionUser = getCurrentUser() || {};
+export const getSchoolProfile = async (forceRefresh = false) => {
+  return fetchWithCache(
+    'school_profile',
+    async () => {
+      const schoolId = getCurrentSchoolId();
+      const sessionUser = getCurrentUser() || {};
 
-  // Load any locally cached data as baseline
-  let cachedSchool = {};
-  let cachedPrefs = {};
-  try {
-    cachedSchool = JSON.parse(localStorage.getItem('schoolProfile') || '{}');
-  } catch {}
-  try {
-    cachedPrefs = JSON.parse(localStorage.getItem('fleetPreferences') || '{}');
-  } catch {}
+      // Load any locally cached data as baseline
+      let cachedSchool = {};
+      let cachedPrefs = {};
+      try {
+        cachedSchool = JSON.parse(localStorage.getItem('schoolProfile') || '{}');
+      } catch {}
+      try {
+        cachedPrefs = JSON.parse(localStorage.getItem('fleetPreferences') || '{}');
+      } catch {}
 
-  let dbSchool = null;
-  let metrics = { totalBuses: 0, totalStudents: 0, activeDrivers: 0 };
+      let dbSchool = null;
+      let metrics = { totalBuses: 0, totalStudents: 0, activeDrivers: 0 };
 
-  try {
-    // 1. Fetch school record from Supabase
-    const { data, error } = await supabase
-      .from('schools')
-      .select('*')
-      .eq('id', schoolId)
-      .maybeSingle();
+      try {
+        // 1. Fetch school record from Supabase
+        const { data, error } = await supabase
+          .from('schools')
+          .select('*')
+          .eq('id', schoolId)
+          .maybeSingle();
 
-    if (!error && data) {
-      dbSchool = data;
-    } else if (error) {
-      console.warn('Could not fetch school from Supabase:', error.message);
-    }
+        if (!error && data) {
+          dbSchool = data;
+        } else if (error) {
+          console.warn('Could not fetch school from Supabase:', error.message);
+        }
 
-    // 2. Query live counts for the header metrics
-    const [busesRes, studentsRes, driversRes] = await Promise.allSettled([
-      supabase.from('vehicles').select('*', { count: 'exact', head: true }).eq('school_id', schoolId),
-      supabase.from('students').select('*', { count: 'exact', head: true }).eq('school_id', schoolId),
-      supabase.from('drivers').select('*', { count: 'exact', head: true }).eq('school_id', schoolId),
-    ]);
+        // 2. Query live counts for the header metrics
+        const [busesRes, studentsRes, driversRes] = await Promise.allSettled([
+          supabase.from('vehicles').select('*', { count: 'exact', head: true }).eq('school_id', schoolId),
+          supabase.from('students').select('*', { count: 'exact', head: true }).eq('school_id', schoolId),
+          supabase.from('drivers').select('*', { count: 'exact', head: true }).eq('school_id', schoolId),
+        ]);
 
-    metrics.totalBuses = busesRes.status === 'fulfilled' && typeof busesRes.value.count === 'number'
-      ? busesRes.value.count
-      : 0;
-    metrics.totalStudents = studentsRes.status === 'fulfilled' && typeof studentsRes.value.count === 'number'
-      ? studentsRes.value.count
-      : 0;
-    metrics.activeDrivers = driversRes.status === 'fulfilled' && typeof driversRes.value.count === 'number'
-      ? driversRes.value.count
-      : 0;
-  } catch (err) {
-    console.warn('Network error while querying Supabase for profile:', err);
-  }
+        metrics.totalBuses = busesRes.status === 'fulfilled' && typeof busesRes.value.count === 'number'
+          ? busesRes.value.count
+          : 0;
+        metrics.totalStudents = studentsRes.status === 'fulfilled' && typeof studentsRes.value.count === 'number'
+          ? studentsRes.value.count
+          : 0;
+        metrics.activeDrivers = driversRes.status === 'fulfilled' && typeof driversRes.value.count === 'number'
+          ? driversRes.value.count
+          : 0;
+      } catch (err) {
+        console.warn('Network error while querying Supabase for profile:', err);
+      }
 
-  // Assemble unified schoolData with priority: Supabase DB > LocalStorage > Defaults
-  const schoolData = {
-    schoolName: dbSchool?.name || cachedSchool.schoolName || sessionUser.name || DEFAULT_SCHOOL_PROFILE.schoolName,
-    campusName: dbSchool?.campus_name || cachedSchool.campusName || DEFAULT_SCHOOL_PROFILE.campusName,
-    registrationNo: dbSchool?.registration_no || cachedSchool.registrationNo || DEFAULT_SCHOOL_PROFILE.registrationNo,
-    schoolEmail: dbSchool?.email || cachedSchool.schoolEmail || sessionUser.email || DEFAULT_SCHOOL_PROFILE.schoolEmail,
-    phone: dbSchool?.phone || cachedSchool.phone || sessionUser.phone || DEFAULT_SCHOOL_PROFILE.phone,
-    emergencyPhone: dbSchool?.emergency_phone || cachedSchool.emergencyPhone || DEFAULT_SCHOOL_PROFILE.emergencyPhone,
-    address: dbSchool?.address || cachedSchool.address || sessionUser.address || DEFAULT_SCHOOL_PROFILE.address,
-    website: dbSchool?.website || cachedSchool.website || DEFAULT_SCHOOL_PROFILE.website,
-    morningStartTime: dbSchool?.morning_start_time || cachedSchool.morningStartTime || DEFAULT_SCHOOL_PROFILE.morningStartTime,
-    afternoonDismissal: dbSchool?.afternoon_dismissal || cachedSchool.afternoonDismissal || DEFAULT_SCHOOL_PROFILE.afternoonDismissal,
-    principalName: dbSchool?.principal_name || cachedSchool.principalName || DEFAULT_SCHOOL_PROFILE.principalName,
-    logoUrl: dbSchool?.logo_url || cachedSchool.logoUrl || localStorage.getItem('schoolLogo') || null,
-  };
+      // Assemble unified schoolData with priority: Supabase DB > LocalStorage > Defaults
+      const schoolData = {
+        schoolName: dbSchool?.name || cachedSchool.schoolName || sessionUser.name || DEFAULT_SCHOOL_PROFILE.schoolName,
+        campusName: dbSchool?.campus_name || cachedSchool.campusName || DEFAULT_SCHOOL_PROFILE.campusName,
+        registrationNo: dbSchool?.registration_no || cachedSchool.registrationNo || DEFAULT_SCHOOL_PROFILE.registrationNo,
+        schoolEmail: dbSchool?.email || cachedSchool.schoolEmail || sessionUser.email || DEFAULT_SCHOOL_PROFILE.schoolEmail,
+        phone: dbSchool?.phone || cachedSchool.phone || sessionUser.phone || DEFAULT_SCHOOL_PROFILE.phone,
+        emergencyPhone: dbSchool?.emergency_phone || cachedSchool.emergencyPhone || DEFAULT_SCHOOL_PROFILE.emergencyPhone,
+        address: dbSchool?.address || cachedSchool.address || sessionUser.address || DEFAULT_SCHOOL_PROFILE.address,
+        website: dbSchool?.website || cachedSchool.website || DEFAULT_SCHOOL_PROFILE.website,
+        morningStartTime: dbSchool?.morning_start_time || cachedSchool.morningStartTime || DEFAULT_SCHOOL_PROFILE.morningStartTime,
+        afternoonDismissal: dbSchool?.afternoon_dismissal || cachedSchool.afternoonDismissal || DEFAULT_SCHOOL_PROFILE.afternoonDismissal,
+        principalName: dbSchool?.principal_name || cachedSchool.principalName || DEFAULT_SCHOOL_PROFILE.principalName,
+        logoUrl: dbSchool?.logo_url || cachedSchool.logoUrl || localStorage.getItem('schoolLogo') || null,
+      };
 
-  // Assemble adminData
-  const adminData = {
-    name: dbSchool?.admin_name || sessionUser.name || cachedSchool.principalName || DEFAULT_ADMIN.name,
-    email: dbSchool?.admin_email || sessionUser.email || dbSchool?.email || DEFAULT_ADMIN.email,
-    phone: dbSchool?.admin_phone || sessionUser.phone || dbSchool?.phone || DEFAULT_ADMIN.phone,
-    role: dbSchool?.admin_role || sessionUser.role || DEFAULT_ADMIN.role,
-    department: dbSchool?.department || sessionUser.department || DEFAULT_ADMIN.department,
-  };
+      // Assemble adminData
+      const adminData = {
+        name: dbSchool?.admin_name || sessionUser.name || cachedSchool.principalName || DEFAULT_ADMIN.name,
+        email: dbSchool?.admin_email || sessionUser.email || dbSchool?.email || DEFAULT_ADMIN.email,
+        phone: dbSchool?.admin_phone || sessionUser.phone || dbSchool?.phone || DEFAULT_ADMIN.phone,
+        role: dbSchool?.admin_role || sessionUser.role || DEFAULT_ADMIN.role,
+        department: dbSchool?.department || sessionUser.department || DEFAULT_ADMIN.department,
+      };
 
-  // Assemble preferences
-  const preferences = {
-    ...DEFAULT_PREFERENCES,
-    ...cachedPrefs,
-    ...(typeof dbSchool?.preferences === 'object' && dbSchool?.preferences !== null ? dbSchool.preferences : {}),
-  };
+      // Assemble preferences
+      const preferences = {
+        ...DEFAULT_PREFERENCES,
+        ...cachedPrefs,
+        ...(typeof dbSchool?.preferences === 'object' && dbSchool?.preferences !== null ? dbSchool.preferences : {}),
+      };
 
-  return {
-    schoolData,
-    adminData,
-    preferences,
-    metrics,
-    rawSchool: dbSchool,
-  };
+      return {
+        schoolData,
+        adminData,
+        preferences,
+        metrics,
+        rawSchool: dbSchool,
+      };
+    },
+    { memoryTtl: 10 * 60 * 1000, persist: true, forceRefresh }
+  );
 };
 
 /**
@@ -212,6 +224,7 @@ export const updateSchoolProfile = async (updatedData) => {
   } catch {}
 
   // 3. Dispatch reactive events
+  clearSchoolProfileCache();
   window.dispatchEvent(new CustomEvent('school-profile-updated', { detail: updatedData }));
   window.dispatchEvent(new CustomEvent('user-profile-updated'));
 
@@ -265,6 +278,7 @@ export const updateAdminProfile = async (updatedAdmin) => {
   } catch {}
 
   // Dispatch event for Header and rest of app
+  clearSchoolProfileCache();
   window.dispatchEvent(new CustomEvent('user-profile-updated', { detail: updatedAdmin }));
 
   return { success: true };
@@ -401,6 +415,7 @@ export const uploadSchoolLogo = async (file) => {
   } catch {}
 
   // 5. Dispatch event so UI updates immediately
+  clearSchoolProfileCache();
   window.dispatchEvent(new CustomEvent('school-logo-updated', { detail: { logoUrl: publicUrl } }));
   window.dispatchEvent(new CustomEvent('school-profile-updated', { detail: { logoUrl: publicUrl } }));
 
@@ -429,6 +444,7 @@ export const removeSchoolLogo = async () => {
     localStorage.setItem('schoolProfile', JSON.stringify(cachedProfile));
   } catch {}
 
+  clearSchoolProfileCache();
   window.dispatchEvent(new CustomEvent('school-logo-updated', { detail: { logoUrl: null } }));
   window.dispatchEvent(new CustomEvent('school-profile-updated', { detail: { logoUrl: null } }));
 
@@ -461,6 +477,7 @@ export const updateFleetPreferences = async (updatedPreferences) => {
     localStorage.setItem('fleetPreferences', JSON.stringify(updatedPreferences));
   } catch {}
 
+  clearSchoolProfileCache();
   window.dispatchEvent(new CustomEvent('fleet-preferences-updated', { detail: updatedPreferences }));
 
   return { success: true };

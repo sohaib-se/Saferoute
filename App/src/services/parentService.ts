@@ -1,5 +1,7 @@
 import { supabase } from '../lib/supabase';
 import { ChildData } from '../components/screencomponents/parent/dashboard/ChildStatusCard';
+import { getCache, setCache, invalidateCache } from '../lib/dataCache';
+import { readPersistentCache, writePersistentCache } from '../lib/persistentCache';
 export type { ChildData };
 
 export interface ParentProfileData {
@@ -24,15 +26,49 @@ export interface AssignedDriverDetails {
   photoUrl?: string;
 }
 
+// Cache TTLs
+const MEM_TTL_CHILDREN = 60_000;       // 1 minute in-memory
+const PERSIST_TTL_CHILDREN = 300_000;  // 5 minutes AsyncStorage
+
+const childrenCacheKey = (parentId?: string) => `children_${parentId || 'anon'}`;
+
 /**
  * Fetches all registered children for this parent from Supabase `students` table,
  * joined with assigned vehicle and driver data.
+ * Results are cached (in-memory + AsyncStorage) to avoid re-fetching on tab switches.
  */
 export const getParentChildren = async (
   parentId?: string,
   parentName?: string,
   schoolId?: string
 ): Promise<ChildData[]> => {
+  const key = childrenCacheKey(parentId);
+
+  // 1. Memory hit (zero latency)
+  const mem = getCache<ChildData[]>(key, MEM_TTL_CHILDREN);
+  if (mem) return mem;
+
+  // 2. AsyncStorage warm-start hit — return immediately and refresh in background
+  const persisted = await readPersistentCache<ChildData[]>(key, PERSIST_TTL_CHILDREN);
+  if (persisted) {
+    setCache(key, persisted);
+    // Background refresh — don't await
+    _fetchFreshChildren(parentId, parentName, schoolId, key).catch(() => {});
+    return persisted;
+  }
+
+  // 3. Full network fetch
+  return _fetchFreshChildren(parentId, parentName, schoolId, key);
+};
+
+/** Internal: performs the real Supabase query and stores results in both cache layers. */
+const _fetchFreshChildren = async (
+  parentId?: string,
+  parentName?: string,
+  schoolId?: string,
+  key?: string
+): Promise<ChildData[]> => {
+  const cacheKey = key || childrenCacheKey(parentId);
   try {
     let query = supabase.from('students').select('*');
 
@@ -74,7 +110,7 @@ export const getParentChildren = async (
       vehiclesMap[v.name.toLowerCase()] = v;
     });
 
-    return studentsData.map((s, index) => {
+    const result: ChildData[] = studentsData.map((s, index) => {
       const dKey = (s.driver || '').toLowerCase();
       const vKey = (s.vehicle || '').toLowerCase();
 
@@ -103,6 +139,10 @@ export const getParentChildren = async (
         stopAddress: s.stop || s.address || 'N/A',
       };
     });
+    // Store in both cache layers before returning
+    setCache(cacheKey, result);
+    writePersistentCache(cacheKey, result).catch(() => {});
+    return result;
   } catch (err) {
     console.error('Failed to load parent children from Supabase:', err);
     return [];
@@ -111,11 +151,37 @@ export const getParentChildren = async (
 
 /**
  * Fetches the guardian profile from Supabase `parents` table.
+ * Cached for 10 minutes in memory and 1 hour in AsyncStorage.
  */
 export const getParentProfileData = async (
   parentId?: string,
   fallbackPhone?: string
 ): Promise<ParentProfileData> => {
+  const key = `parent_profile_${parentId || fallbackPhone || 'anon'}`;
+  const MEM_TTL = 600_000;      // 10 minutes
+  const PERSIST_TTL = 3_600_000; // 1 hour
+
+  // Memory hit
+  const mem = getCache<ParentProfileData>(key, MEM_TTL);
+  if (mem) return mem;
+
+  // AsyncStorage warm-start hit
+  const persisted = await readPersistentCache<ParentProfileData>(key, PERSIST_TTL);
+  if (persisted) {
+    setCache(key, persisted);
+    _fetchFreshProfile(parentId, fallbackPhone, key).catch(() => {});
+    return persisted;
+  }
+
+  return _fetchFreshProfile(parentId, fallbackPhone, key);
+};
+
+const _fetchFreshProfile = async (
+  parentId?: string,
+  fallbackPhone?: string,
+  key?: string
+): Promise<ParentProfileData> => {
+  const cacheKey = key || `parent_profile_${parentId || fallbackPhone || 'anon'}`;
   try {
     let query = supabase.from('parents').select('*');
     if (parentId) {
@@ -134,7 +200,7 @@ export const getParentProfileData = async (
         })
       : '15 Sep 2024';
 
-    return {
+    const result: ParentProfileData = {
       id: data?.id || parentId || '',
       name: data?.name || '',
       email: data?.email || '',
@@ -144,6 +210,10 @@ export const getParentProfileData = async (
       role: 'Primary Guardian',
       bus: data?.bus || '',
     };
+
+    setCache(cacheKey, result);
+    writePersistentCache(cacheKey, result).catch(() => {});
+    return result;
   } catch (err) {
     console.error('Error fetching parent profile:', err);
     return {
@@ -160,8 +230,19 @@ export const getParentProfileData = async (
 };
 
 /**
+ * Synchronous getter: Returns in-memory cached driver details immediately if present.
+ */
+export const getCachedAssignedDriverDetails = (
+  parentId?: string
+): AssignedDriverDetails | null => {
+  const key = `driver_details_parent_${parentId || 'anon'}`;
+  return getCache<AssignedDriverDetails>(key, 300_000);
+};
+
+/**
  * Fetches the exact assigned driver and vehicle details for a logged-in parent
  * by querying students, parents, drivers, and vehicles tables.
+ * Cached for 5 minutes in memory and 30 minutes in AsyncStorage (this is the heaviest query).
  */
 export const getAssignedDriverDetailsForParent = async (
   parentId?: string,
@@ -169,6 +250,33 @@ export const getAssignedDriverDetailsForParent = async (
   schoolId?: string,
   fallbackBus?: string
 ): Promise<AssignedDriverDetails> => {
+  const key = `driver_details_parent_${parentId || 'anon'}`;
+  const MEM_TTL = 300_000;       // 5 minutes
+  const PERSIST_TTL = 1_800_000; // 30 minutes
+
+  // Memory hit
+  const mem = getCache<AssignedDriverDetails>(key, MEM_TTL);
+  if (mem) return mem;
+
+  // AsyncStorage warm-start hit
+  const persisted = await readPersistentCache<AssignedDriverDetails>(key, PERSIST_TTL);
+  if (persisted) {
+    setCache(key, persisted);
+    _fetchFreshDriverDetails(parentId, parentName, schoolId, fallbackBus, key).catch(() => {});
+    return persisted;
+  }
+
+  return _fetchFreshDriverDetails(parentId, parentName, schoolId, fallbackBus, key);
+};
+
+const _fetchFreshDriverDetails = async (
+  parentId?: string,
+  parentName?: string,
+  schoolId?: string,
+  fallbackBus?: string,
+  key?: string
+): Promise<AssignedDriverDetails> => {
+  const cacheKey = key || `driver_details_parent_${parentId || 'anon'}`;
   try {
     let resolvedDriverName = '';
     let resolvedVehicleName = fallbackBus || '';
@@ -254,7 +362,7 @@ export const getAssignedDriverDetailsForParent = async (
       driverData = data;
     }
 
-    return {
+    const result: AssignedDriverDetails = {
       driverName: driverData?.name || resolvedDriverName || 'Assigned Driver',
       driverUserId: driverData?.id || undefined,
       phone: driverData?.phone || 'N/A',
@@ -264,6 +372,10 @@ export const getAssignedDriverDetailsForParent = async (
       route: route || driverData?.route || vehicleData?.route || 'Assigned Route',
       photoUrl: driverData?.photo_url || driverData?.profile_image || undefined,
     };
+
+    setCache(cacheKey, result);
+    writePersistentCache(cacheKey, result).catch(() => {});
+    return result;
   } catch (err) {
     console.error('Error fetching assigned driver details for parent:', err);
     return {
@@ -326,8 +438,9 @@ export const subscribeToStudentStatusChanges = (
   schoolId: string | undefined,
   onUpdate: (updatedStudent: any) => void
 ) => {
+  const uniqueChannelId = `ss_${schoolId ? schoolId.slice(0, 8) : 'all'}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   const channel = supabase
-    .channel('realtime:students_status')
+    .channel(uniqueChannelId)
     .on(
       'postgres_changes',
       {
@@ -423,8 +536,10 @@ export const subscribeToLiveVehicleLocation = (
   vehicleName: string,
   onLocationUpdate: (location: { latitude: number; longitude: number; speedKmh: number } | null) => void
 ) => {
+  const cleanVehicleName = vehicleName ? vehicleName.replace(/[^a-zA-Z0-9_-]/g, '_') : 'default';
+  const uniqueChannelId = `vl_${cleanVehicleName}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   const channel = supabase
-    .channel(`realtime:vehicle_location_${vehicleName}`)
+    .channel(uniqueChannelId)
     .on(
       'postgres_changes',
       {

@@ -163,7 +163,7 @@ export const subscribeToIncomingCalls = (
   onIncomingCall: (session: CallSession) => void
 ) => {
   const channel = supabase
-    .channel(`calls:callee:${calleeId}`)
+    .channel(`calls_callee_${calleeId}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`)
     .on(
       'postgres_changes',
       {
@@ -194,7 +194,7 @@ export const subscribeToCallSession = (
   onUpdate: (session: CallSession) => void
 ) => {
   const channel = supabase
-    .channel(`calls:session:${sessionId}`)
+    .channel(`calls_session_${sessionId}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`)
     .on(
       'postgres_changes',
       {

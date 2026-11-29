@@ -1,17 +1,9 @@
 import { supabase } from '../lib/supabaseClient';
 import { getCurrentSchoolId } from '../lib/session';
-
-let routesCache = {
-  data: null,
-  timestamp: 0,
-  schoolId: null,
-};
-let routesInFlight = null;
-const CACHE_TTL_MS = 3 * 60 * 1000; // 3 minutes
+import { fetchWithCache, invalidateCache } from './cacheEngine';
 
 export const clearRoutesCache = () => {
-  routesCache = { data: null, timestamp: 0, schoolId: null };
-  routesInFlight = null;
+  invalidateCache('routes');
 };
 
 export const getRoutes = async (forceRefresh = false) => {
@@ -20,22 +12,9 @@ export const getRoutes = async (forceRefresh = false) => {
     throw new Error('No active school session found. Please sign in again.');
   }
 
-  const isCacheValid =
-    !forceRefresh &&
-    routesCache.data &&
-    routesCache.schoolId === schoolId &&
-    Date.now() - routesCache.timestamp < CACHE_TTL_MS;
-
-  if (isCacheValid) {
-    return routesCache.data;
-  }
-
-  if (!forceRefresh && routesInFlight) {
-    return routesInFlight;
-  }
-
-  routesInFlight = (async () => {
-    try {
+  return fetchWithCache(
+    'routes',
+    async () => {
       const { data, error } = await supabase
         .from('routes')
         .select('*')
@@ -65,19 +44,10 @@ export const getRoutes = async (forceRefresh = false) => {
         };
       });
 
-      routesCache = {
-        data: formatted,
-        timestamp: Date.now(),
-        schoolId,
-      };
-
       return formatted;
-    } finally {
-      routesInFlight = null;
-    }
-  })();
-
-  return routesInFlight;
+    },
+    { memoryTtl: 5 * 60 * 1000, persist: true, forceRefresh }
+  );
 };
 
 export const addRoute = async (routeData) => {

@@ -1,10 +1,18 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, StyleSheet, ScrollView, Text, TextInput, TouchableOpacity, Linking, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Header } from '../../components/common/Header';
 import { ParentContactCard } from '../../components/screencomponents/driver/call/ParentContactCard';
+import { SchoolAdminCard } from '../../components/screencomponents/driver/call/SchoolAdminCard';
 import { useDriverTrip } from '../../context/DriverTripContext';
+import { useAuth } from '../../context/AuthContext';
 import { useCall } from '../../context/CallContext';
+import {
+  getSchoolContactInfo,
+  getCachedSchoolContactInfo,
+  SchoolContactInfo,
+  DEFAULT_SCHOOL_CONTACT,
+} from '../../services/schoolService';
 import { colors, radii, shadows } from '../../lib/theme';
 
 interface DriverCallParentScreenProps {
@@ -16,9 +24,27 @@ export const DriverCallParentScreen: React.FC<DriverCallParentScreenProps> = ({
   onBack,
   onOpenNotifications,
 }) => {
+  const { user } = useAuth();
   const { students, tripNotifications, vehicleName } = useDriverTrip();
   const { startCall } = useCall();
   const [searchQuery, setSearchQuery] = useState('');
+
+  // Initialized directly from synchronous cache for zero-latency render
+  const [schoolContact, setSchoolContact] = useState<SchoolContactInfo>(() => {
+    return getCachedSchoolContactInfo(user?.schoolId);
+  });
+
+  useEffect(() => {
+    let isMounted = true;
+    getSchoolContactInfo(user?.schoolId).then((info) => {
+      if (isMounted) {
+        setSchoolContact(info);
+      }
+    });
+    return () => {
+      isMounted = false;
+    };
+  }, [user?.schoolId]);
 
   const unreadCount = tripNotifications.filter((n) => !n.isRead).length;
 
@@ -88,8 +114,23 @@ export const DriverCallParentScreen: React.FC<DriverCallParentScreenProps> = ({
           )}
         </View>
 
-        {/* Section Title */}
+        {/* Section: School Administration Desk */}
         <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>School Administration</Text>
+          <Text style={styles.sectionSub}>Call school administration desk via mobile phone</Text>
+        </View>
+
+        {schoolContact && (
+          <SchoolAdminCard
+            adminName={schoolContact.adminName}
+            phone={schoolContact.phone}
+            email={schoolContact.email}
+            hours={schoolContact.hours}
+          />
+        )}
+
+        {/* Section Title */}
+        <View style={[styles.sectionHeader, { marginTop: 6 }]}>
           <Text style={styles.sectionTitle}>Assigned Route Guardians ({filtered.length})</Text>
           <Text style={styles.sectionSub}>Tap In-App Call for instant voice connection</Text>
         </View>

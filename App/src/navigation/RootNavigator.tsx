@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { View, StyleSheet, ActivityIndicator, Text, Image } from 'react-native';
+import { View, StyleSheet, ActivityIndicator, Text, Image, Platform } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import * as Notifications from 'expo-notifications';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import { DriverTripProvider } from '../context/DriverTripContext';
@@ -10,6 +11,24 @@ import { ActiveCallSheet } from '../components/common/ActiveCallSheet';
 import { LoginScreen } from '../screens/LoginScreen';
 import { TabItem, TabBar } from '../components/common/BottomMenu';
 import { colors } from '../lib/theme';
+
+// Ensure foreground notifications can alert the user
+if (Platform.OS !== 'web') {
+  try {
+    Notifications.setNotificationHandler({
+      handleNotification: async () => ({
+        shouldShowAlert: true,
+        shouldPlaySound: true,
+        shouldSetBadge: false,
+        shouldShowBanner: true,
+        shouldShowList: true,
+        priority: Notifications.AndroidNotificationPriority.MAX,
+      }),
+    });
+  } catch (e) {
+    console.warn('setNotificationHandler error:', e);
+  }
+}
 
 // Driver Screens
 import { DriverDashboardScreen } from '../screens/driver/DriverDashboardScreen';
@@ -37,14 +56,62 @@ export const RootNavigator: React.FC = () => {
   const [isDriverSOSOpen, setIsDriverSOSOpen] = useState(false);
   const [isParentSOSOpen, setIsParentSOSOpen] = useState(false);
 
+  // Lazy tab mounting: tabs only mount on first visit, then stay retained in memory
+  const [visitedParentTabs, setVisitedParentTabs] = useState<Set<string>>(new Set(['dashboard']));
+  const [visitedDriverTabs, setVisitedDriverTabs] = useState<Set<string>>(new Set(['dashboard']));
+
   useEffect(() => {
     if (!user) {
       setDriverTab('dashboard');
       setParentTab('dashboard');
+      setVisitedDriverTabs(new Set(['dashboard']));
+      setVisitedParentTabs(new Set(['dashboard']));
       setIsDriverSOSOpen(false);
       setIsParentSOSOpen(false);
     }
   }, [user]);
+
+  useEffect(() => {
+    setVisitedParentTabs((prev) => {
+      if (prev.has(parentTab)) return prev;
+      const next = new Set(prev);
+      next.add(parentTab);
+      return next;
+    });
+  }, [parentTab]);
+
+  useEffect(() => {
+    setVisitedDriverTabs((prev) => {
+      if (prev.has(driverTab)) return prev;
+      const next = new Set(prev);
+      next.add(driverTab);
+      return next;
+    });
+  }, [driverTab]);
+
+  // Configure high-priority Android notification channel for incoming VoIP calls
+  useEffect(() => {
+    if (Platform.OS === 'android') {
+      Notifications.setNotificationChannelAsync('calls', {
+        name: 'Incoming SafeRoute Calls',
+        importance: Notifications.AndroidImportance.MAX,
+        vibrationPattern: [0, 500, 500, 500],
+        lightColor: '#007AFF',
+        sound: 'default',
+        enableLights: true,
+        enableVibrate: true,
+        showBadge: true,
+      }).catch((err) => console.warn('setNotificationChannelAsync error:', err));
+    }
+
+    const responseSub = Notifications.addNotificationResponseReceivedListener(() => {
+      // CallContext checkActiveRinging picks up the active call on foreground
+    });
+
+    return () => {
+      responseSub.remove();
+    };
+  }, []);
 
   if (isLoading) {
     return (
@@ -90,52 +157,81 @@ export const RootNavigator: React.FC = () => {
     };
 
     const renderDriverScreen = () => {
-      switch (driverTab) {
-        case 'dashboard':
-          return (
-            <DriverDashboardScreen
-              onNavigateTab={setDriverTab}
-              onOpenSOS={() => setIsDriverSOSOpen(true)}
-            />
-          );
-        case 'trip':
-        case 'roster':
-          return (
-            <DriverTripScreen
-              onBack={() => setDriverTab('dashboard')}
-              onOpenNotifications={() => setDriverTab('notifications')}
-            />
-          );
-        case 'students':
-          return (
-            <DriverAllStudentsScreen
-              onBack={() => setDriverTab('dashboard')}
-              onOpenNotifications={() => setDriverTab('notifications')}
-            />
-          );
-        case 'call':
-          return (
-            <DriverCallParentScreen
-              onBack={() => setDriverTab('dashboard')}
-              onOpenNotifications={() => setDriverTab('notifications')}
-            />
-          );
-        case 'notifications':
-          return <DriverNotificationsScreen onBack={() => setDriverTab('dashboard')} />;
-        case 'profile':
-          return (
-            <DriverProfileScreen
-              onOpenNotifications={() => setDriverTab('notifications')}
-            />
-          );
-        default:
-          return (
-            <DriverDashboardScreen
-              onNavigateTab={setDriverTab}
-              onOpenSOS={() => setIsDriverSOSOpen(true)}
-            />
-          );
-      }
+      return (
+        <View style={styles.tabContainer}>
+          {visitedDriverTabs.has('dashboard') && (
+            <View
+              style={[
+                styles.tabPane,
+                driverTab === 'dashboard' ? styles.tabPaneVisible : styles.tabPaneHidden,
+              ]}
+            >
+              <DriverDashboardScreen
+                onNavigateTab={setDriverTab}
+                onOpenSOS={() => setIsDriverSOSOpen(true)}
+              />
+            </View>
+          )}
+
+          {(visitedDriverTabs.has('trip') || visitedDriverTabs.has('roster')) && (
+            <View
+              style={[
+                styles.tabPane,
+                driverTab === 'trip' || driverTab === 'roster'
+                  ? styles.tabPaneVisible
+                  : styles.tabPaneHidden,
+              ]}
+            >
+              <DriverTripScreen
+                onBack={() => setDriverTab('dashboard')}
+                onOpenNotifications={() => setDriverTab('notifications')}
+              />
+            </View>
+          )}
+
+          {visitedDriverTabs.has('call') && (
+            <View
+              style={[
+                styles.tabPane,
+                driverTab === 'call' ? styles.tabPaneVisible : styles.tabPaneHidden,
+              ]}
+            >
+              <DriverCallParentScreen
+                onBack={() => setDriverTab('dashboard')}
+                onOpenNotifications={() => setDriverTab('notifications')}
+              />
+            </View>
+          )}
+
+          {visitedDriverTabs.has('profile') && (
+            <View
+              style={[
+                styles.tabPane,
+                driverTab === 'profile' ? styles.tabPaneVisible : styles.tabPaneHidden,
+              ]}
+            >
+              <DriverProfileScreen
+                onOpenNotifications={() => setDriverTab('notifications')}
+              />
+            </View>
+          )}
+
+          {driverTab === 'students' && (
+            <View style={styles.tabPane}>
+              <DriverAllStudentsScreen
+                onBack={() => setDriverTab('dashboard')}
+                onOpenNotifications={() => setDriverTab('notifications')}
+              />
+            </View>
+          )}
+
+          {driverTab === 'notifications' && (
+            <View style={styles.tabPane}>
+              <DriverNotificationsScreen onBack={() => setDriverTab('dashboard')} />
+            </View>
+          )}
+        </View>
+      );
     };
 
     return (
@@ -190,45 +286,71 @@ export const RootNavigator: React.FC = () => {
   };
 
   const renderParentScreen = () => {
-    switch (parentTab) {
-      case 'dashboard':
-        return (
-          <ParentDashboardScreen
-            onNavigateTab={setParentTab}
-            onOpenSOS={() => setIsParentSOSOpen(true)}
-          />
-        );
-      case 'tracking':
-        return (
-          <ParentLiveTrackingScreen
-            onBack={() => setParentTab('dashboard')}
-            onCallDriver={() => setParentTab('call')}
-            onOpenNotifications={() => setParentTab('notifications')}
-          />
-        );
-      case 'notifications':
-        return <ParentNotificationsScreen onBack={() => setParentTab('dashboard')} />;
-      case 'call':
-        return (
-          <ParentCallDriverScreen
-            onBack={() => setParentTab('dashboard')}
-            onOpenNotifications={() => setParentTab('notifications')}
-          />
-        );
-      case 'profile':
-        return (
-          <ParentProfileScreen
-            onOpenNotifications={() => setParentTab('notifications')}
-          />
-        );
-      default:
-        return (
-          <ParentDashboardScreen
-            onNavigateTab={setParentTab}
-            onOpenSOS={() => setIsParentSOSOpen(true)}
-          />
-        );
-    }
+    return (
+      <View style={styles.tabContainer}>
+        {visitedParentTabs.has('dashboard') && (
+          <View
+            style={[
+              styles.tabPane,
+              parentTab === 'dashboard' ? styles.tabPaneVisible : styles.tabPaneHidden,
+            ]}
+          >
+            <ParentDashboardScreen
+              onNavigateTab={setParentTab}
+              onOpenSOS={() => setIsParentSOSOpen(true)}
+            />
+          </View>
+        )}
+
+        {visitedParentTabs.has('tracking') && (
+          <View
+            style={[
+              styles.tabPane,
+              parentTab === 'tracking' ? styles.tabPaneVisible : styles.tabPaneHidden,
+            ]}
+          >
+            <ParentLiveTrackingScreen
+              onBack={() => setParentTab('dashboard')}
+              onCallDriver={() => setParentTab('call')}
+              onOpenNotifications={() => setParentTab('notifications')}
+            />
+          </View>
+        )}
+
+        {visitedParentTabs.has('call') && (
+          <View
+            style={[
+              styles.tabPane,
+              parentTab === 'call' ? styles.tabPaneVisible : styles.tabPaneHidden,
+            ]}
+          >
+            <ParentCallDriverScreen
+              onBack={() => setParentTab('dashboard')}
+              onOpenNotifications={() => setParentTab('notifications')}
+            />
+          </View>
+        )}
+
+        {visitedParentTabs.has('profile') && (
+          <View
+            style={[
+              styles.tabPane,
+              parentTab === 'profile' ? styles.tabPaneVisible : styles.tabPaneHidden,
+            ]}
+          >
+            <ParentProfileScreen
+              onOpenNotifications={() => setParentTab('notifications')}
+            />
+          </View>
+        )}
+
+        {parentTab === 'notifications' && (
+          <View style={styles.tabPane}>
+            <ParentNotificationsScreen onBack={() => setParentTab('dashboard')} />
+          </View>
+        )}
+      </View>
+    );
   };
 
   return (
@@ -300,6 +422,18 @@ const styles = StyleSheet.create({
   },
   screenBody: {
     flex: 1,
+  },
+  tabContainer: {
+    flex: 1,
+  },
+  tabPane: {
+    flex: 1,
+  },
+  tabPaneVisible: {
+    display: 'flex',
+  },
+  tabPaneHidden: {
+    display: 'none',
   },
 });
 

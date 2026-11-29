@@ -3,6 +3,8 @@ import { Alert } from 'react-native';
 import * as Location from 'expo-location';
 import { useAuth } from './AuthContext';
 import { supabase } from '../lib/supabase';
+import { getCache, setCache } from '../lib/dataCache';
+import { readPersistentCache, writePersistentCache } from '../lib/persistentCache';
 import {
   getDriverRoster,
   getDriverVehicleInfo,
@@ -252,11 +254,57 @@ export const DriverTripProvider: React.FC<{ children: ReactNode }> = ({ children
     let isMounted = true;
     const fetchInfo = async () => {
       const driverName = user?.name || '';
+      const cacheKey = `driver_vehicle_info_${user?.userId || driverName}`;
+      const MEM_TTL = 600_000;       // 10 minutes
+      const PERSIST_TTL = 3_600_000; // 1 hour
+
+      // Memory hit
+      const mem = getCache<{ name: string; plate: string; route: string }>(cacheKey, MEM_TTL);
+      if (mem && isMounted) {
+        setVehicleName(mem.name);
+        setVehiclePlate(mem.plate);
+        setRouteTitle(mem.route);
+        // Background refresh
+        getDriverVehicleInfo(driverName, user?.schoolId).then((fresh) => {
+          if (isMounted && fresh) {
+            setVehicleName(fresh.name);
+            setVehiclePlate(fresh.plate);
+            setRouteTitle(fresh.route);
+            setCache(cacheKey, { name: fresh.name, plate: fresh.plate, route: fresh.route });
+            writePersistentCache(cacheKey, { name: fresh.name, plate: fresh.plate, route: fresh.route }).catch(() => {});
+          }
+        }).catch(() => {});
+        return;
+      }
+
+      // AsyncStorage warm-start hit
+      const persisted = await readPersistentCache<{ name: string; plate: string; route: string }>(cacheKey, PERSIST_TTL);
+      if (persisted && isMounted) {
+        setVehicleName(persisted.name);
+        setVehiclePlate(persisted.plate);
+        setRouteTitle(persisted.route);
+        setCache(cacheKey, persisted);
+        // Background refresh
+        getDriverVehicleInfo(driverName, user?.schoolId).then((fresh) => {
+          if (isMounted && fresh) {
+            setVehicleName(fresh.name);
+            setVehiclePlate(fresh.plate);
+            setRouteTitle(fresh.route);
+            setCache(cacheKey, { name: fresh.name, plate: fresh.plate, route: fresh.route });
+            writePersistentCache(cacheKey, { name: fresh.name, plate: fresh.plate, route: fresh.route }).catch(() => {});
+          }
+        }).catch(() => {});
+        return;
+      }
+
+      // Full network fetch
       const info = await getDriverVehicleInfo(driverName, user?.schoolId);
       if (isMounted && info) {
         setVehicleName(info.name);
         setVehiclePlate(info.plate);
         setRouteTitle(info.route);
+        setCache(cacheKey, { name: info.name, plate: info.plate, route: info.route });
+        writePersistentCache(cacheKey, { name: info.name, plate: info.plate, route: info.route }).catch(() => {});
       }
     };
     fetchInfo();
@@ -265,11 +313,45 @@ export const DriverTripProvider: React.FC<{ children: ReactNode }> = ({ children
     };
   }, [user]);
 
-  // 2. Fetch base students from Supabase
+  // 2. Fetch base students from Supabase (cached for 60 s in memory, 5 min in AsyncStorage)
   const loadAssignedStudents = useCallback(async () => {
     const driverName = user?.name || '';
+    const cacheKey = `driver_roster_${user?.userId || driverName}`;
+    const MEM_TTL = 60_000;       // 1 minute
+    const PERSIST_TTL = 300_000;  // 5 minutes
+
+    // Memory hit
+    const mem = getCache<StudentRosterItem[]>(cacheKey, MEM_TTL);
+    if (mem) {
+      setBaseStudents(mem);
+      // Background refresh
+      getDriverRoster(driverName, vehicleName, user?.schoolId, user?.userId).then((fresh) => {
+        setBaseStudents(fresh);
+        setCache(cacheKey, fresh);
+        writePersistentCache(cacheKey, fresh).catch(() => {});
+      }).catch(() => {});
+      return mem;
+    }
+
+    // AsyncStorage warm-start hit
+    const persisted = await readPersistentCache<StudentRosterItem[]>(cacheKey, PERSIST_TTL);
+    if (persisted) {
+      setBaseStudents(persisted);
+      setCache(cacheKey, persisted);
+      // Background refresh
+      getDriverRoster(driverName, vehicleName, user?.schoolId, user?.userId).then((fresh) => {
+        setBaseStudents(fresh);
+        setCache(cacheKey, fresh);
+        writePersistentCache(cacheKey, fresh).catch(() => {});
+      }).catch(() => {});
+      return persisted;
+    }
+
+    // Full network fetch
     const studentsData = await getDriverRoster(driverName, vehicleName, user?.schoolId, user?.userId);
     setBaseStudents(studentsData);
+    setCache(cacheKey, studentsData);
+    writePersistentCache(cacheKey, studentsData).catch(() => {});
     return studentsData;
   }, [user, vehicleName]);
 

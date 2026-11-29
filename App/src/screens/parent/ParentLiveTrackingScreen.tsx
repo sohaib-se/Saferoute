@@ -125,8 +125,9 @@ export const ParentLiveTrackingScreen: React.FC<ParentLiveTrackingScreenProps> =
     });
 
     // Subscribe to trip lifecycle changes
+    const cleanVehicleName = targetVehicleName ? targetVehicleName.replace(/[^a-zA-Z0-9_-]/g, '_') : 'default';
     const tripChannel = supabase
-      .channel(`parent:trips_${targetVehicleName}`)
+      .channel(`trips_${cleanVehicleName}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`)
       .on(
         'postgres_changes',
         {

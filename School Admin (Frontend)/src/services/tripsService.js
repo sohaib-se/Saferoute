@@ -1,5 +1,18 @@
 import { supabase } from '../lib/supabaseClient';
 import { getCurrentSchoolId } from '../lib/session';
+import { fetchWithCache, invalidateCache } from './cacheEngine';
+
+export const clearTripsCache = () => {
+  invalidateCache('trips_all');
+  try {
+    const keys = Object.keys(localStorage);
+    keys.forEach((k) => {
+      if (k.includes('@sr_admin_cache_trips_')) {
+        localStorage.removeItem(k);
+      }
+    });
+  } catch {}
+};
 
 const getSchoolId = () => {
   const schoolId = getCurrentSchoolId();
@@ -79,109 +92,117 @@ export const getSubTripStatusBadge = (status) => {
 
 // ─── Fetch trips for school ────────────────────────────────────────────────
 
-export const getTrips = async (filterDate = null) => {
-  const schoolId = getSchoolId();
+export const getTrips = async (filterDate = null, forceRefresh = false) => {
+  const cacheKey = `trips_${filterDate ? toDateString(filterDate) : 'all'}`;
 
-  let query = supabase
-    .from('trips')
-    .select('*')
-    .eq('school_id', schoolId)
-    .order('created_at', { ascending: false });
+  return fetchWithCache(
+    cacheKey,
+    async () => {
+      const schoolId = getSchoolId();
 
-  if (filterDate) {
-    query = query.eq('trip_date', toDateString(filterDate));
-  }
+      let query = supabase
+        .from('trips')
+        .select('*')
+        .eq('school_id', schoolId)
+        .order('created_at', { ascending: false });
 
-  const { data: tripsData, error: tripsError } = await query;
-  if (tripsError) {
-    console.error('Error fetching trips:', tripsError);
-    throw tripsError;
-  }
+      if (filterDate) {
+        query = query.eq('trip_date', toDateString(filterDate));
+      }
 
-  if (!tripsData || tripsData.length === 0) {
-    return [];
-  }
+      const { data: tripsData, error: tripsError } = await query;
+      if (tripsError) {
+        console.error('Error fetching trips:', tripsError);
+        throw tripsError;
+      }
 
-  // Fetch all attendance rows for these trips to compute actual counts
-  const tripIds = tripsData.map((t) => t.id);
-  const { data: attendanceData } = await supabase
-    .from('trip_attendance')
-    .select('trip_id, pickup_status, dropoff_status')
-    .in('trip_id', tripIds);
+      if (!tripsData || tripsData.length === 0) {
+        return [];
+      }
 
-  const attendanceMap = {};
-  (attendanceData || []).forEach((att) => {
-    if (!attendanceMap[att.trip_id]) {
-      attendanceMap[att.trip_id] = { total: 0, picked: 0, dropped: 0, absent: 0 };
-    }
-    attendanceMap[att.trip_id].total += 1;
-    if (att.pickup_status === 'picked_up') attendanceMap[att.trip_id].picked += 1;
-    if (att.pickup_status === 'absent') attendanceMap[att.trip_id].absent += 1;
-    if (att.dropoff_status === 'dropped') attendanceMap[att.trip_id].dropped += 1;
-  });
+      // Fetch all attendance rows for these trips to compute actual counts
+      const tripIds = tripsData.map((t) => t.id);
+      const { data: attendanceData } = await supabase
+        .from('trip_attendance')
+        .select('trip_id, pickup_status, dropoff_status')
+        .in('trip_id', tripIds);
 
-  return tripsData.map((t, idx) => {
-    const counts = attendanceMap[t.id] || { total: 0, picked: 0, dropped: 0, absent: 0 };
-    const overallBadge = getOverallStatusBadge(t.overall_status);
-    const pickupBadge = getSubTripStatusBadge(t.pickup_status);
-    const dropoffBadge = getSubTripStatusBadge(t.dropoff_status);
+      const attendanceMap = {};
+      (attendanceData || []).forEach((att) => {
+        if (!attendanceMap[att.trip_id]) {
+          attendanceMap[att.trip_id] = { total: 0, picked: 0, dropped: 0, absent: 0 };
+        }
+        attendanceMap[att.trip_id].total += 1;
+        if (att.pickup_status === 'picked_up') attendanceMap[att.trip_id].picked += 1;
+        if (att.pickup_status === 'absent') attendanceMap[att.trip_id].absent += 1;
+        if (att.dropoff_status === 'dropped') attendanceMap[att.trip_id].dropped += 1;
+      });
 
-    const driverInitials = (t.driver_name || 'DR')
-      .trim()
-      .split(' ')
-      .map((n) => n[0])
-      .slice(0, 2)
-      .join('')
-      .toUpperCase();
+      return tripsData.map((t, idx) => {
+        const counts = attendanceMap[t.id] || { total: 0, picked: 0, dropped: 0, absent: 0 };
+        const overallBadge = getOverallStatusBadge(t.overall_status);
+        const pickupBadge = getSubTripStatusBadge(t.pickup_status);
+        const dropoffBadge = getSubTripStatusBadge(t.dropoff_status);
 
-    // Formatting timing string
-    let timings = 'Scheduled';
-    if (t.pickup_started_at) {
-      const pStart = new Date(t.pickup_started_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      const pEnd = t.pickup_completed_at
-        ? new Date(t.pickup_completed_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        : 'In Transit';
-      timings = `${pStart} - ${pEnd}`;
-    }
+        const driverInitials = (t.driver_name || 'DR')
+          .trim()
+          .split(' ')
+          .map((n) => n[0])
+          .slice(0, 2)
+          .join('')
+          .toUpperCase();
 
-    return {
-      id: t.id,
-      displayId: `#TRP-${t.id.slice(0, 6).toUpperCase()}`,
-      num: idx + 1,
-      schoolId: t.school_id,
-      driverId: t.driver_id,
-      driverName: t.driver_name || 'Unassigned',
-      driverInitials,
-      vehicleName: t.vehicle_name || 'Bus',
-      route: t.route || 'General Route',
-      tripDate: t.trip_date,
+        // Formatting timing string
+        let timings = 'Scheduled';
+        if (t.pickup_started_at) {
+          const pStart = new Date(t.pickup_started_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          const pEnd = t.pickup_completed_at
+            ? new Date(t.pickup_completed_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            : 'In Transit';
+          timings = `${pStart} - ${pEnd}`;
+        }
 
-      // Sub-trip statuses
-      pickupStatus: t.pickup_status,
-      pickupStartedAt: t.pickup_started_at,
-      pickupCompletedAt: t.pickup_completed_at,
-      pickupBadge,
+        return {
+          id: t.id,
+          displayId: `#TRP-${t.id.slice(0, 6).toUpperCase()}`,
+          num: idx + 1,
+          schoolId: t.school_id,
+          driverId: t.driver_id,
+          driverName: t.driver_name || 'Unassigned',
+          driverInitials,
+          vehicleName: t.vehicle_name || 'Bus',
+          route: t.route || 'General Route',
+          tripDate: t.trip_date,
 
-      dropoffStatus: t.dropoff_status,
-      dropoffStartedAt: t.dropoff_started_at,
-      dropoffCompletedAt: t.dropoff_completed_at,
-      dropoffBadge,
+          // Sub-trip statuses
+          pickupStatus: t.pickup_status,
+          pickupStartedAt: t.pickup_started_at,
+          pickupCompletedAt: t.pickup_completed_at,
+          pickupBadge,
 
-      // Overall
-      overallStatus: t.overall_status,
-      overallBadge,
+          dropoffStatus: t.dropoff_status,
+          dropoffStartedAt: t.dropoff_started_at,
+          dropoffCompletedAt: t.dropoff_completed_at,
+          dropoffBadge,
 
-      // Computed counts from trip_attendance
-      totalStudents: counts.total,
-      studentsPicked: counts.picked,
-      studentsDropped: counts.dropped,
-      studentsAbsent: counts.absent,
+          // Overall
+          overallStatus: t.overall_status,
+          overallBadge,
 
-      timings,
-      createdAt: t.created_at,
-      updatedAt: t.updated_at,
-    };
-  });
+          // Computed counts from trip_attendance
+          totalStudents: counts.total,
+          studentsPicked: counts.picked,
+          studentsDropped: counts.dropped,
+          studentsAbsent: counts.absent,
+
+          timings,
+          createdAt: t.created_at,
+          updatedAt: t.updated_at,
+        };
+      });
+    },
+    { memoryTtl: 60 * 1000, persist: true, forceRefresh }
+  );
 };
 
 /**
@@ -251,6 +272,7 @@ export const deleteTrip = async (tripId) => {
     console.error('Error deleting trip:', error);
     throw error;
   }
+  clearTripsCache();
   return true;
 };
 

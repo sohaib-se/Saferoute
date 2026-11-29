@@ -4,9 +4,13 @@ import { clearVehiclesCache } from './vehiclesService';
 import { clearStudentsCache } from './studentsService';
 import { clearRoutesCache } from './routesService';
 import { clearCredentialsCache } from './appCredentialsService';
+import { clearTripsCache } from './tripsService';
+import { clearSchoolProfileCache } from './schoolProfileService';
+import { clearNotificationsCache } from './notificationsService';
+import { clearAllAdminCaches } from './cacheEngine';
 
 /**
- * Clears all in-memory caches across all services.
+ * Clears all in-memory and persistent caches across all services.
  * Useful on logout or when switching schools/sessions.
  */
 export const clearAllCaches = () => {
@@ -16,4 +20,8 @@ export const clearAllCaches = () => {
   if (typeof clearStudentsCache === 'function') clearStudentsCache();
   if (typeof clearRoutesCache === 'function') clearRoutesCache();
   if (typeof clearCredentialsCache === 'function') clearCredentialsCache();
+  if (typeof clearTripsCache === 'function') clearTripsCache();
+  if (typeof clearSchoolProfileCache === 'function') clearSchoolProfileCache();
+  if (typeof clearNotificationsCache === 'function') clearNotificationsCache();
+  clearAllAdminCaches();
 };

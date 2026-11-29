@@ -8,6 +8,11 @@ import NotificationsListSection from '../components/pagecomponents/Notifications
 import SendNotificationModal from '../components/pagecomponents/Notifications/SendNotificationModal';
 import { supabase } from '../lib/supabaseClient';
 import { getCurrentSchoolId } from '../lib/session';
+import {
+  getAdminNotifications,
+  markNotificationsAsRead,
+  clearNotificationsCache,
+} from '../services/notificationsService';
 
 const isValidUUID = (val) =>
   Boolean(val && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val));
@@ -112,31 +117,12 @@ const Notifications = ({
   const [isSendModalOpen, setIsSendModalOpen] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  // 1. Fetch real notifications from Supabase (Admin events, broadcasts, and admin-created messages)
-  const fetchNotifications = async () => {
+  // 1. Fetch real notifications from Supabase (cached for instant screen navigation)
+  const fetchNotifications = async (force = false) => {
     setIsRefreshing(true);
     try {
-      const schoolId = getCurrentSchoolId();
-      const validSchoolId = isValidUUID(schoolId) ? schoolId : null;
+      const data = await getAdminNotifications(force);
 
-      let query = supabase
-        .from('notifications')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(200);
-
-      if (validSchoolId) {
-        query = query.or(`school_id.eq.${validSchoolId},school_id.is.null`);
-      }
-
-      // Show admin events, broadcasts, and admin-created messages for parents/drivers (where student_id is null)
-      query = query.or(
-        `recipient_type.eq.admin,recipient_type.eq.all,and(recipient_type.eq.parent,student_id.is.null),and(recipient_type.eq.driver,student_id.is.null)`
-      );
-
-      const { data, error } = await query;
-
-      if (error) throw error;
       if (data) {
         // Automatically mark all loaded notifications as read since admin visited the page
         setNotifications(data.map((row) => mapDbRowToNotificationItem({ ...row, is_read: true })));
@@ -144,11 +130,7 @@ const Notifications = ({
         const unreadRows = data.filter((row) => !row.is_read);
         if (unreadRows.length > 0) {
           const unreadIds = unreadRows.map((r) => r.id);
-          supabase
-            .from('notifications')
-            .update({ is_read: true })
-            .in('id', unreadIds)
-            .then(() => {});
+          markNotificationsAsRead(unreadIds);
         }
       }
     } catch (err) {
@@ -227,6 +209,7 @@ const Notifications = ({
       setNotifications((prev) =>
         prev.map((item) => ({ ...item, unread: false }))
       );
+      clearNotificationsCache();
     } catch (err) {
       console.error('Error marking all as read in Supabase:', err);
     }
@@ -266,6 +249,7 @@ const Notifications = ({
 
       if (error) throw error;
       if (data) {
+        clearNotificationsCache();
         supabase.from('notifications').update({ is_read: true }).eq('id', data.id).then(() => {});
         const item = mapDbRowToNotificationItem({ ...data, is_read: true });
         setNotifications((prev) => [item, ...prev.filter((n) => n.id !== item.id)]);
@@ -279,6 +263,7 @@ const Notifications = ({
   const handleDeleteNotification = async (notificationId) => {
     try {
       setNotifications((prev) => prev.filter((n) => n.id !== notificationId));
+      clearNotificationsCache();
 
       const { error } = await supabase
         .from('notifications')

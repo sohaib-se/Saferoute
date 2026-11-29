@@ -84,7 +84,7 @@ const App = () => {
     if (!isLoggedIn) return;
     try {
       setStudentsLoading(true);
-      const data = await getStudents(true);
+      const data = await getStudents(false);
       setStudents(data);
     } catch (err) {
       console.error('Failed to fetch students in App:', err);

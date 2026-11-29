@@ -6,18 +6,10 @@ import {
   getDeterministicFallbackCode,
 } from './appCredentialsService';
 import { clearStudentsCache } from './studentsService';
-
-let parentsCache = {
-  data: null,
-  timestamp: 0,
-  schoolId: null,
-};
-let parentsInFlight = null;
-const CACHE_TTL_MS = 3 * 60 * 1000; // 3 minutes
+import { fetchWithCache, invalidateCache } from './cacheEngine';
 
 export const clearParentsCache = () => {
-  parentsCache = { data: null, timestamp: 0, schoolId: null };
-  parentsInFlight = null;
+  invalidateCache('parents');
 };
 
 export const getParents = async (forceRefresh = false) => {
@@ -26,22 +18,9 @@ export const getParents = async (forceRefresh = false) => {
     throw new Error('No active school session found. Please sign in again.');
   }
 
-  const isCacheValid =
-    !forceRefresh &&
-    parentsCache.data &&
-    parentsCache.schoolId === schoolId &&
-    Date.now() - parentsCache.timestamp < CACHE_TTL_MS;
-
-  if (isCacheValid) {
-    return parentsCache.data;
-  }
-
-  if (!forceRefresh && parentsInFlight) {
-    return parentsInFlight;
-  }
-
-  parentsInFlight = (async () => {
-    try {
+  return fetchWithCache(
+    'parents',
+    async () => {
       const { data, error } = await supabase
         .from('parents')
         .select('*')
@@ -108,19 +87,10 @@ export const getParents = async (forceRefresh = false) => {
         };
       });
 
-      parentsCache = {
-        data: formatted,
-        timestamp: Date.now(),
-        schoolId,
-      };
-
       return formatted;
-    } finally {
-      parentsInFlight = null;
-    }
-  })();
-
-  return parentsInFlight;
+    },
+    { memoryTtl: 3 * 60 * 1000, persist: true, forceRefresh }
+  );
 };
 
 export const addParent = async (parentData) => {

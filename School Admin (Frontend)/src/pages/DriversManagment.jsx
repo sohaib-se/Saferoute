@@ -24,11 +24,11 @@ const DriversManagment = ({
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
 
-  const fetchDriversList = useCallback(async () => {
+  const fetchDriversList = useCallback(async (force = false) => {
     try {
       setLoading(true);
       setError(null);
-      const data = await getDrivers(true);
+      const data = await getDrivers(force);
       setDrivers(data);
     } catch (err) {
       console.error('Error fetching drivers:', err);

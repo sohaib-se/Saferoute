@@ -1,8 +1,10 @@
 import React from 'react';
 import { View, Text, StyleSheet, Modal, TouchableOpacity, Platform } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useCall } from '../../context/CallContext';
-import { colors, radii, shadows } from '../../lib/theme';
+import { radii, shadows } from '../../lib/theme';
 
 export const IncomingCallSheet: React.FC = () => {
   const { incomingCall, acceptCall, declineCall } = useCall();
@@ -17,226 +19,249 @@ export const IncomingCallSheet: React.FC = () => {
   return (
     <Modal
       visible={!!incomingCall}
-      transparent
-      animationType="slide"
+      transparent={false}
+      animationType="fade"
+      statusBarTranslucent
       onRequestClose={declineCall}
     >
-      <View style={styles.overlay}>
-        <View style={styles.sheetCard}>
-          {/* Top Sheet Handle */}
-          <View style={styles.sheetHandle} />
-
-          {/* VoIP Security Badge */}
-          <View style={styles.badgeRow}>
-            <View style={styles.secureBadge}>
-              <Ionicons name="shield-checkmark" size={13} color="#059669" />
-              <Text style={styles.secureText}>SafeRoute VoIP Channel</Text>
-            </View>
+      <StatusBar style="light" />
+      <SafeAreaView style={styles.fullScreenContainer} edges={['top', 'bottom']}>
+        {/* Top Header & VoIP Security Badge */}
+        <View style={styles.headerSection}>
+          <View style={styles.secureBadge}>
+            <Ionicons name="shield-checkmark" size={14} color="#34D399" />
+            <Text style={styles.secureText}>SafeRoute Secure VoIP Call</Text>
           </View>
+          <Text style={styles.incomingLabel}>Incoming Audio Call</Text>
+        </View>
 
-          {/* Avatar and Ringing Caller Info */}
-          <View style={styles.callerSection}>
+        {/* Center Section: Avatar & Caller Identity */}
+        <View style={styles.callerSection}>
+          <View style={styles.avatarHalo}>
             <View style={styles.avatarRingOuter}>
               <View style={styles.avatarRingInner}>
                 <Ionicons
                   name={isDriverCaller ? 'bus' : 'person'}
-                  size={36}
+                  size={46}
                   color="#FFFFFF"
                 />
               </View>
             </View>
-
-            <Text style={styles.callerName}>{incomingCall.caller_name}</Text>
-            <Text style={styles.callerRole}>{roleDisplay}</Text>
-
-            <View style={styles.ringingStatusRow}>
-              <Ionicons name="call" size={15} color="#007AFF" />
-              <Text style={styles.ringingStatusText}>Incoming Audio Call...</Text>
-            </View>
           </View>
 
-          {/* Action Buttons: Decline (Red) and Accept (Green) */}
-          <View style={styles.actionsRow}>
-            {/* Decline Button */}
-            <View style={styles.actionBtnCol}>
-              <TouchableOpacity
-                style={styles.declineBtn}
-                onPress={declineCall}
-                activeOpacity={0.8}
-              >
-                <Ionicons
-                  name="call"
-                  size={26}
-                  color="#FFFFFF"
-                  style={styles.declineIcon}
-                />
-              </TouchableOpacity>
-              <Text style={styles.declineLabel}>Decline</Text>
-            </View>
+          <Text style={styles.callerName}>{incomingCall.caller_name}</Text>
+          <Text style={styles.callerRole}>{roleDisplay}</Text>
 
-            {/* Accept Button */}
-            <View style={styles.actionBtnCol}>
-              <TouchableOpacity
-                style={styles.acceptBtn}
-                onPress={acceptCall}
-                activeOpacity={0.8}
-              >
-                <Ionicons name="call" size={26} color="#FFFFFF" />
-              </TouchableOpacity>
-              <Text style={styles.acceptLabel}>Accept</Text>
-            </View>
+          <View style={styles.ringingStatusRow}>
+            <View style={styles.pulsingDot} />
+            <Text style={styles.ringingStatusText}>Ringing...</Text>
           </View>
         </View>
-      </View>
+
+        {/* Bottom Actions: Decline (Red) and Accept (Green) */}
+        <View style={styles.actionsContainer}>
+          <View style={styles.actionBtnCol}>
+            <TouchableOpacity
+              style={styles.declineBtn}
+              onPress={declineCall}
+              activeOpacity={0.8}
+            >
+              <Ionicons
+                name="call"
+                size={32}
+                color="#FFFFFF"
+                style={styles.declineIcon}
+              />
+            </TouchableOpacity>
+            <Text style={styles.declineLabel}>Decline</Text>
+          </View>
+
+          <View style={styles.actionBtnCol}>
+            <TouchableOpacity
+              style={styles.acceptBtn}
+              onPress={acceptCall}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="call" size={32} color="#FFFFFF" />
+            </TouchableOpacity>
+            <Text style={styles.acceptLabel}>Accept</Text>
+          </View>
+        </View>
+      </SafeAreaView>
     </Modal>
   );
 };
 
 const styles = StyleSheet.create({
-  overlay: {
+  fullScreenContainer: {
     flex: 1,
-    backgroundColor: 'rgba(5, 19, 41, 0.82)',
-    justifyContent: 'flex-end',
-  },
-  sheetCard: {
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 32,
-    borderTopRightRadius: 32,
-    paddingHorizontal: 24,
-    paddingTop: 12,
-    paddingBottom: Platform.OS === 'ios' ? 48 : 34,
+    backgroundColor: '#051329',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    ...shadows.floatingDock,
+    paddingHorizontal: 28,
+    paddingTop: Platform.OS === 'android' ? 24 : 12,
+    paddingBottom: Platform.OS === 'ios' ? 40 : 36,
   },
-  sheetHandle: {
-    width: 44,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: '#CBD5E1',
-    marginBottom: 14,
-  },
-  badgeRow: {
-    marginBottom: 16,
+  headerSection: {
+    alignItems: 'center',
+    paddingTop: 16,
+    gap: 8,
   },
   secureBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#ECFDF5',
+    backgroundColor: 'rgba(16, 185, 129, 0.15)',
     borderWidth: 1,
-    borderColor: '#A7F3D0',
-    paddingHorizontal: 12,
-    paddingVertical: 4,
+    borderColor: 'rgba(52, 211, 153, 0.4)',
+    paddingHorizontal: 14,
+    paddingVertical: 6,
     borderRadius: radii.full,
     gap: 6,
   },
   secureText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#065F46',
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#34D399',
+    letterSpacing: 0.2,
+  },
+  incomingLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#94A3B8',
+    textTransform: 'uppercase',
+    letterSpacing: 1.2,
+    marginTop: 6,
   },
   callerSection: {
     alignItems: 'center',
-    marginBottom: 36,
+    width: '100%',
   },
-  avatarRingOuter: {
-    width: 90,
-    height: 90,
-    borderRadius: 45,
-    backgroundColor: '#EFF6FF',
+  avatarHalo: {
+    width: 144,
+    height: 144,
+    borderRadius: 72,
+    backgroundColor: 'rgba(0, 122, 255, 0.08)',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 14,
-    borderWidth: 2.5,
-    borderColor: '#BFDBFE',
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(0, 122, 255, 0.2)',
+  },
+  avatarRingOuter: {
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    backgroundColor: 'rgba(0, 122, 255, 0.18)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: 'rgba(0, 122, 255, 0.4)',
   },
   avatarRingInner: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+    width: 96,
+    height: 96,
+    borderRadius: 48,
     backgroundColor: '#007AFF',
     alignItems: 'center',
     justifyContent: 'center',
-    ...shadows.primaryGlow,
+    shadowColor: '#007AFF',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.5,
+    shadowRadius: 16,
+    elevation: 8,
   },
   callerName: {
-    fontSize: 22,
+    fontSize: 27,
     fontWeight: '900',
-    color: '#0F172A',
-    letterSpacing: -0.3,
+    color: '#FFFFFF',
+    letterSpacing: -0.4,
     textAlign: 'center',
+    marginBottom: 6,
   },
   callerRole: {
-    fontSize: 13,
-    color: '#64748B',
-    marginTop: 4,
+    fontSize: 14,
+    color: '#94A3B8',
     fontWeight: '500',
     textAlign: 'center',
+    lineHeight: 20,
+    paddingHorizontal: 20,
   },
   ringingStatusRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 12,
-    backgroundColor: '#F0F7FF',
-    paddingHorizontal: 12,
-    paddingVertical: 5,
+    marginTop: 18,
+    backgroundColor: 'rgba(2, 132, 199, 0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(56, 189, 248, 0.3)',
+    paddingHorizontal: 16,
+    paddingVertical: 7,
     borderRadius: radii.full,
-    gap: 6,
+    gap: 8,
+  },
+  pulsingDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#38BDF8',
   },
   ringingStatusText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#0284C7',
+    color: '#38BDF8',
+    letterSpacing: 0.3,
   },
-  actionsRow: {
+  actionsContainer: {
     flexDirection: 'row',
     justifyContent: 'space-around',
     width: '100%',
-    paddingHorizontal: 30,
+    paddingHorizontal: 32,
+    marginBottom: 10,
   },
   actionBtnCol: {
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
   },
   declineBtn: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
-    backgroundColor: '#DC2626',
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: '#EF4444',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#DC2626',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.35,
-    shadowRadius: 10,
-    elevation: 6,
+    shadowColor: '#EF4444',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.45,
+    shadowRadius: 14,
+    elevation: 8,
   },
   declineIcon: {
     transform: [{ rotate: '135deg' }],
   },
   declineLabel: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '800',
-    color: '#DC2626',
+    color: '#EF4444',
+    letterSpacing: 0.2,
   },
   acceptBtn: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
+    width: 72,
+    height: 72,
+    borderRadius: 36,
     backgroundColor: '#10B981',
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#10B981',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.35,
-    shadowRadius: 10,
-    elevation: 6,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.45,
+    shadowRadius: 14,
+    elevation: 8,
   },
   acceptLabel: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '800',
     color: '#10B981',
+    letterSpacing: 0.2,
   },
 });
 
 export default IncomingCallSheet;
-

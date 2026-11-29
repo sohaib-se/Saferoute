@@ -11,6 +11,7 @@ export interface UserSession {
   schoolId?: string;
   loginId?: string;
   profile?: any;
+  rememberMe?: boolean; // When true the session is restored on next app open
 }
 
 export const saveUserSession = async (session: UserSession): Promise<void> => {

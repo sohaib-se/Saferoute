@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useRef, ReactNode, useCallback } from 'react';
+import { AppState, AppStateStatus } from 'react-native';
 import { useAuth } from './AuthContext';
 import { supabase } from '../lib/supabase';
 import {
@@ -12,6 +13,7 @@ import {
   subscribeToCallSession,
 } from '../services/callService';
 import { soundManager } from '../services/soundService';
+import { sendIncomingCallPush } from '../services/pushService';
 
 // Lazily and safely require react-native-webrtc so app won't crash on launch
 let _actualWebrtcModule: any = undefined;
@@ -190,30 +192,30 @@ export const CallProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     return pc;
   };
 
-  // ── Listen for Incoming Calls ───────────────────────────────────
+  // ── Listen for Incoming Calls & Foreground Resume ───────────────
+  const checkActiveRinging = useCallback(async () => {
+    if (!user?.userId) return;
+    try {
+      const threshold = new Date(Date.now() - 30000).toISOString();
+      const { data } = await supabase
+        .from('call_sessions')
+        .select('*')
+        .eq('callee_id', user.userId)
+        .eq('status', 'ringing')
+        .gte('started_at', threshold)
+        .order('started_at', { ascending: false })
+        .limit(1);
+
+      if (data && data.length > 0 && !activeCall) {
+        setIncomingCall(data[0] as CallSession);
+      }
+    } catch (err) {
+      console.warn('checkActiveRinging error:', err);
+    }
+  }, [user?.userId, activeCall]);
+
   useEffect(() => {
     if (!user?.userId) return;
-
-    // Check for recent ringing call on mount
-    const checkActiveRinging = async () => {
-      try {
-        const threshold = new Date(Date.now() - 30000).toISOString();
-        const { data } = await supabase
-          .from('call_sessions')
-          .select('*')
-          .eq('callee_id', user.userId)
-          .eq('status', 'ringing')
-          .gte('started_at', threshold)
-          .order('started_at', { ascending: false })
-          .limit(1);
-
-        if (data && data.length > 0 && !activeCall) {
-          setIncomingCall(data[0] as CallSession);
-        }
-      } catch (err) {
-        console.warn('checkActiveRinging error:', err);
-      }
-    };
 
     checkActiveRinging();
 
@@ -226,10 +228,18 @@ export const CallProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       setIncomingCall(session);
     });
 
+    // Re-check for incoming calls when app returns from background to foreground
+    const appStateSub = AppState.addEventListener('change', (nextState: AppStateStatus) => {
+      if (nextState === 'active') {
+        checkActiveRinging();
+      }
+    });
+
     return () => {
       unsub();
+      appStateSub.remove();
     };
-  }, [user?.userId, activeCall]);
+  }, [user?.userId, activeCall, checkActiveRinging]);
 
   // ── Ringtone management for incoming calls ───────────────────────
   useEffect(() => {
@@ -321,6 +331,19 @@ export const CallProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       cleanupCall();
       return;
     }
+
+    // Wake up receiver device via high-priority push notification if app is closed/backgrounded
+    sendIncomingCallPush({
+      calleeId,
+      calleeRole,
+      callerName: user.name,
+      callerRole: user.role as 'driver' | 'parent',
+      sessionId,
+      studentName,
+      vehicleName,
+    }).catch((err) => {
+      console.warn('sendIncomingCallPush notice:', err);
+    });
 
     // Now that we have sessionId, update peer connection candidate listener if needed
     if (pc) {

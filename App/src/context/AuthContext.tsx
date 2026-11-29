@@ -1,13 +1,16 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { UserSession, getUserSession, saveUserSession, clearUserSession } from '../lib/session';
 import { authenticateUser, LoginParams, AuthResult } from '../services/authService';
+import { invalidateCache } from '../lib/dataCache';
+import { clearAllPersistentCache } from '../lib/persistentCache';
+import { registerPushToken } from '../services/pushService';
 
 interface AuthContextType {
   user: UserSession | null;
   role: 'driver' | 'parent' | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (params: LoginParams) => Promise<AuthResult>;
+  login: (params: LoginParams & { rememberMe?: boolean }) => Promise<AuthResult>;
   logout: () => Promise<void>;
   setUserDirectly: (session: UserSession | null) => void;
 }
@@ -21,9 +24,16 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   useEffect(() => {
     const initAuth = async () => {
       try {
-        // Always start fresh from the login screen when app is opened or scanned via QR code
-        await clearUserSession();
-        setUser(null);
+        const saved = await getUserSession();
+        if (saved?.rememberMe) {
+          // Restore the session — user chose to stay logged in
+          setUser(saved);
+          registerPushToken(saved.userId, saved.role).catch(() => {});
+        } else {
+          // No "remember me" preference: always start fresh
+          await clearUserSession();
+          setUser(null);
+        }
       } catch (e) {
         console.error('Session initialization failed:', e);
       } finally {
@@ -33,13 +43,18 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     initAuth();
   }, []);
 
-  const login = async (params: LoginParams): Promise<AuthResult> => {
+  const login = async (params: LoginParams & { rememberMe?: boolean }): Promise<AuthResult> => {
     setIsLoading(true);
     try {
       const res = await authenticateUser(params);
       if (res.success && res.user) {
-        setUser(res.user);
-        await saveUserSession(res.user);
+        const session: UserSession = { ...res.user, rememberMe: params.rememberMe ?? false };
+        setUser(session);
+        registerPushToken(session.userId, session.role).catch(() => {});
+        if (params.rememberMe) {
+          // Only persist the session when the user explicitly opts in
+          await saveUserSession(session);
+        }
       }
       return res;
     } finally {
@@ -51,6 +66,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     setIsLoading(true);
     try {
       await clearUserSession();
+      // Clear all cached data so a subsequent login starts with fresh data
+      invalidateCache();
+      await clearAllPersistentCache();
       setUser(null);
     } finally {
       setIsLoading(false);
@@ -61,6 +79,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     setUser(session);
     if (session) {
       saveUserSession(session);
+      registerPushToken(session.userId, session.role).catch(() => {});
     } else {
       clearUserSession();
     }

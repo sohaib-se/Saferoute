@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { MdDirectionsBus, MdPersonAdd, MdSchool, MdNotificationsNone } from 'react-icons/md';
 import { supabase } from '../../../lib/supabaseClient';
 import { getCurrentSchoolId } from '../../../lib/session';
+import { getAdminNotifications } from '../../../services/notificationsService';
 
 const RecentActivity = ({ onNavigate }) => {
   const [activities, setActivities] = useState([]);
@@ -17,19 +18,13 @@ const RecentActivity = ({ onNavigate }) => {
           return;
         }
 
-        // 1. First attempt to fetch recent notifications
-        const { data: notifs } = await supabase
-          .from('notifications')
-          .select('*')
-          .eq('school_id', schoolId)
-          .in('recipient_type', ['admin', 'all'])
-          .order('created_at', { ascending: false })
-          .limit(5);
+        // 1. First attempt to fetch recent notifications (cached)
+        const notifs = await getAdminNotifications();
 
         if (notifs && notifs.length > 0) {
           if (isMounted) {
             setActivities(
-              notifs.map((n) => ({
+              notifs.slice(0, 5).map((n) => ({
                 id: n.id,
                 title: n.title,
                 subtitle: n.body,

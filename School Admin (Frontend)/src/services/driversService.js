@@ -6,19 +6,10 @@ import {
   getDeterministicFallbackCode,
 } from './appCredentialsService';
 import { clearVehiclesCache } from './vehiclesService';
-import { deleteDriverPhoto } from './storageService';
-
-let driversCache = {
-  data: null,
-  timestamp: 0,
-  schoolId: null,
-};
-let driversInFlight = null;
-const CACHE_TTL_MS = 3 * 60 * 1000; // 3 minutes
+import { fetchWithCache, invalidateCache } from './cacheEngine';
 
 export const clearDriversCache = () => {
-  driversCache = { data: null, timestamp: 0, schoolId: null };
-  driversInFlight = null;
+  invalidateCache('drivers');
 };
 
 let cachedPhotoColumn = undefined;
@@ -52,22 +43,9 @@ export const getDrivers = async (forceRefresh = false) => {
     throw new Error('No active school session found. Please sign in again.');
   }
 
-  const isCacheValid =
-    !forceRefresh &&
-    driversCache.data &&
-    driversCache.schoolId === schoolId &&
-    Date.now() - driversCache.timestamp < CACHE_TTL_MS;
-
-  if (isCacheValid) {
-    return driversCache.data;
-  }
-
-  if (!forceRefresh && driversInFlight) {
-    return driversInFlight;
-  }
-
-  driversInFlight = (async () => {
-    try {
+  return fetchWithCache(
+    'drivers',
+    async () => {
       const { data, error } = await supabase
         .from('drivers')
         .select('*')
@@ -132,19 +110,10 @@ export const getDrivers = async (forceRefresh = false) => {
         };
       });
 
-      driversCache = {
-        data: formatted,
-        timestamp: Date.now(),
-        schoolId,
-      };
-
       return formatted;
-    } finally {
-      driversInFlight = null;
-    }
-  })();
-
-  return driversInFlight;
+    },
+    { memoryTtl: 3 * 60 * 1000, persist: true, forceRefresh }
+  );
 };
 
 export const addDriver = async (driverData) => {

@@ -1,6 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { supabase } from '../../lib/supabaseClient';
 import { getCurrentSchoolId } from '../../lib/session';
+import { getSchoolProfile } from '../../services/schoolProfileService';
+import { getUnreadNotificationCount } from '../../services/notificationsService';
 import {
   MdSearch,
   MdNotificationsNone,
@@ -278,22 +280,13 @@ const Header = ({ onNavigate }) => {
   useEffect(() => {
     const fetchSchoolInfo = async () => {
       try {
-        const schoolId = getCurrentSchoolId();
-        if (schoolId) {
-          const { data } = await supabase
-            .from('schools')
-            .select('name, logo_url')
-            .eq('id', schoolId)
-            .maybeSingle();
-
-          if (data) {
-            if (data.logo_url) {
-              setSchoolLogo(data.logo_url);
-              localStorage.setItem('schoolLogo', data.logo_url);
-            }
-            if (data.name) {
-              setSchoolName(data.name);
-            }
+        const res = await getSchoolProfile();
+        if (res?.schoolData) {
+          if (res.schoolData.logoUrl) {
+            setSchoolLogo(res.schoolData.logoUrl);
+          }
+          if (res.schoolData.schoolName) {
+            setSchoolName(res.schoolData.schoolName);
           }
         }
       } catch (err) {
@@ -331,16 +324,10 @@ const Header = ({ onNavigate }) => {
 
   // Check unread notifications for bell badge
   useEffect(() => {
-    const checkUnread = async () => {
+    const checkUnread = async (force = false) => {
       try {
-        const { count, error } = await supabase
-          .from('notifications')
-          .select('*', { count: 'exact', head: true })
-          .eq('is_read', false)
-          .in('recipient_type', ['admin', 'all']);
-        if (!error && typeof count === 'number') {
-          setHasUnread(count > 0);
-        }
+        const count = await getUnreadNotificationCount(force);
+        setHasUnread(count > 0);
       } catch {}
     };
 
@@ -349,7 +336,7 @@ const Header = ({ onNavigate }) => {
     const channel = supabase
       .channel('header:notif_badge_dot')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications' }, () => {
-        checkUnread();
+        checkUnread(true);
       })
       .subscribe();
 

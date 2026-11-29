@@ -1,15 +1,34 @@
 import React, { useState, useEffect } from 'react';
-import { View, StyleSheet, ScrollView, ActivityIndicator, Alert, Linking } from 'react-native';
+import { View, StyleSheet, ScrollView, ActivityIndicator, Alert, Linking, Text } from 'react-native';
 import { Header } from '../../components/common/Header';
 import { DriverDetailsCard } from '../../components/screencomponents/parent/calldriver/DriverDetailsCard';
+import { SchoolDirectoryCard } from '../../components/screencomponents/parent/calldriver/SchoolDirectoryCard';
 import { useAuth } from '../../context/AuthContext';
 import { useCall } from '../../context/CallContext';
-import { getAssignedDriverDetailsForParent, AssignedDriverDetails } from '../../services/parentService';
+import {
+  getAssignedDriverDetailsForParent,
+  getCachedAssignedDriverDetails,
+  AssignedDriverDetails,
+} from '../../services/parentService';
+import {
+  getSchoolContactInfo,
+  getCachedSchoolContactInfo,
+  SchoolContactInfo,
+} from '../../services/schoolService';
 
 interface ParentCallDriverScreenProps {
   onBack?: () => void;
   onOpenNotifications?: () => void;
 }
+
+const DEFAULT_DRIVER_INFO: AssignedDriverDetails = {
+  driverName: 'Assigned Driver',
+  phone: '...',
+  vehicleName: '...',
+  plateNumber: '...',
+  licenseNumber: '...',
+  route: '...',
+};
 
 export const ParentCallDriverScreen: React.FC<ParentCallDriverScreenProps> = ({
   onBack,
@@ -17,29 +36,40 @@ export const ParentCallDriverScreen: React.FC<ParentCallDriverScreenProps> = ({
 }) => {
   const { user } = useAuth();
   const { startCall } = useCall();
-  const [isLoading, setIsLoading] = useState<boolean>(true);
 
-  const [driverInfo, setDriverInfo] = useState<AssignedDriverDetails>({
-    driverName: 'Loading Driver...',
-    phone: '...',
-    vehicleName: '...',
-    plateNumber: '...',
-    licenseNumber: '...',
-    route: '...',
+  // Initialize immediately from synchronous cache so screen paints on frame 0
+  const [driverInfo, setDriverInfo] = useState<AssignedDriverDetails>(() => {
+    return getCachedAssignedDriverDetails(user?.userId) || DEFAULT_DRIVER_INFO;
+  });
+  const [schoolContact, setSchoolContact] = useState<SchoolContactInfo>(() => {
+    return getCachedSchoolContactInfo(user?.schoolId);
+  });
+  const [isLoading, setIsLoading] = useState<boolean>(() => {
+    return !getCachedAssignedDriverDetails(user?.userId);
   });
 
   useEffect(() => {
     let isMounted = true;
     const loadDetails = async () => {
-      setIsLoading(true);
-      const res = await getAssignedDriverDetailsForParent(
-        user?.userId,
-        user?.name,
-        user?.schoolId,
-        user?.profile?.bus
-      );
+      // Only show full loading spinner if we have no cached data at all
+      const hasCached = !!getCachedAssignedDriverDetails(user?.userId);
+      if (!hasCached) {
+        setIsLoading(true);
+      }
+
+      const [driverRes, schoolRes] = await Promise.all([
+        getAssignedDriverDetailsForParent(
+          user?.userId,
+          user?.name,
+          user?.schoolId,
+          user?.profile?.bus
+        ),
+        getSchoolContactInfo(user?.schoolId),
+      ]);
+
       if (isMounted) {
-        setDriverInfo(res);
+        setDriverInfo(driverRes);
+        setSchoolContact(schoolRes);
         setIsLoading(false);
       }
     };
@@ -90,16 +120,27 @@ export const ParentCallDriverScreen: React.FC<ParentCallDriverScreenProps> = ({
             <ActivityIndicator size="large" color="#007AFF" />
           </View>
         ) : (
-          /* Card 1: Call Driver */
-          <DriverDetailsCard
-            driverName={driverInfo.driverName}
-            phone={driverInfo.phone}
-            vehicleName={driverInfo.vehicleName}
-            plateNumber={driverInfo.plateNumber}
-            licenseNumber={driverInfo.licenseNumber}
-            photoUrl={driverInfo.photoUrl}
-            onCallDriver={handleCallDriver}
-          />
+          <>
+            {/* Card 1: Call Assigned Route Driver */}
+            <DriverDetailsCard
+              driverName={driverInfo.driverName}
+              phone={driverInfo.phone}
+              vehicleName={driverInfo.vehicleName}
+              plateNumber={driverInfo.plateNumber}
+              licenseNumber={driverInfo.licenseNumber}
+              onCallDriver={handleCallDriver}
+            />
+
+            {/* Card 2: Call School Administration (Opens native dialer) */}
+            {schoolContact && (
+              <SchoolDirectoryCard
+                adminName={schoolContact.adminName}
+                phone={schoolContact.phone}
+                email={schoolContact.email}
+                hours={schoolContact.hours}
+              />
+            )}
+          </>
         )}
       </ScrollView>
     </View>

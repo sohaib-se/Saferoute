@@ -33,11 +33,11 @@ const Profile = ({
     setTimeout(() => setToast({ message: '', type: 'success' }), 4000);
   };
 
-  // Fetch initial profile data on mount
-  const fetchProfileData = useCallback(async () => {
+  // Fetch initial profile data on mount (cached for instant screen navigation)
+  const fetchProfileData = useCallback(async (force = false) => {
     try {
       setIsLoading(true);
-      const res = await getSchoolProfile();
+      const res = await getSchoolProfile(force);
       if (res?.schoolData) {
         setSchoolData(res.schoolData);
       }

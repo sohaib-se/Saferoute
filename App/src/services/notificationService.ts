@@ -1,17 +1,25 @@
 import { supabase } from '../lib/supabase';
 import { NotificationItemData } from '../components/screencomponents/parent/notifications/NotificationList';
+import { getCache, setCache } from '../lib/dataCache';
 
 const isValidUUID = (id?: string | null): boolean =>
   Boolean(id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id));
 
 /**
  * Fetches real notifications from Supabase `notifications` table.
+ * Cached for 30 seconds in memory — real-time subscription handles freshness after that.
  */
 export const fetchNotificationsFromDb = async (
   recipientType: 'parent' | 'driver',
   recipientId?: string,
   schoolId?: string
 ): Promise<NotificationItemData[]> => {
+  const key = `notifications_${recipientType}_${recipientId || 'anon'}`;
+  const MEM_TTL = 30_000; // 30 seconds — short because realtime sub pushes new items
+
+  const mem = getCache<NotificationItemData[]>(key, MEM_TTL);
+  if (mem) return mem;
+
   try {
     let query = supabase
       .from('notifications')
@@ -38,7 +46,7 @@ export const fetchNotificationsFromDb = async (
       return [];
     }
 
-    return data.map((n) => {
+    const result = data.map((n) => {
       const createdDate = new Date(n.created_at);
       const isToday = new Date().toDateString() === createdDate.toDateString();
       const timeStr = isToday
@@ -54,6 +62,11 @@ export const fetchNotificationsFromDb = async (
         isRead: Boolean(n.is_read),
       };
     });
+
+    // Cache the result so re-visiting the notifications screen skips a network call
+    const cacheKey = `notifications_${recipientType}_${recipientId || 'anon'}`;
+    setCache(cacheKey, result);
+    return result;
   } catch (err) {
     console.warn('fetchNotificationsFromDb error:', err);
     return [];
@@ -86,7 +99,7 @@ export const subscribeToNotifications = (
   onDeleteNotification?: (deletedId: string) => void
 ) => {
   const channel = supabase
-    .channel(`realtime:notifications:${recipientType}_${recipientId || 'all'}`)
+    .channel(`notif_${recipientType}_${recipientId || 'all'}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`)
     .on(
       'postgres_changes',
       {
