@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom'
 import { getStudents, addStudent, updateStudent, deleteStudent } from './services/studentsService'
 import { clearAllCaches } from './services/cacheUtils'
+import { isSuperAdminLoggedIn } from './data/superadminDummyData'
 import DashboardPage from './pages/DashboardPage'
 import ParentManagment from './pages/ParentManagment'
 import StudentManagment from './pages/StudentManagment'
@@ -17,6 +18,13 @@ import SOS from './pages/SOS'
 import LiveTracking from './pages/LiveTracking'
 import Trips from './pages/Trips'
 import Profile from './pages/Profile'
+// Super Admin pages
+import SuperAdminLoginPage from './pages/superadmin/SuperAdminLoginPage'
+import SuperAdminDashboard from './pages/superadmin/SuperAdminDashboard'
+import SuperAdminActiveSubscriptions from './pages/superadmin/SuperAdminActiveSubscriptions'
+import SuperAdminSubscriptionRequests from './pages/superadmin/SuperAdminSubscriptionRequests'
+import SuperAdminRegisteredAccounts from './pages/superadmin/SuperAdminRegisteredAccounts'
+import SuperAdminTransactions from './pages/superadmin/SuperAdminTransactions'
 
 const PAGE_ROUTES = {
   'Dashboard': '/dashboard',
@@ -49,10 +57,17 @@ const getPageFromPathname = (pathname) => {
   return 'Dashboard';
 };
 
+// ── Super Admin auth guard ──────────────────────────────────────────────
+const SuperAdminGuard = ({ children }) => {
+  return isSuperAdminLoggedIn() ? children : <Navigate to="/admin" replace />
+}
+
 const App = () => {
   const [isLoggedIn, setIsLoggedIn] = useState(() => {
     return localStorage.getItem('isLoggedIn') === 'true'
   })
+  // Reactive super admin auth (re-reads on every render via isSuperAdminLoggedIn())
+  const [superAdminAuthed, setSuperAdminAuthed] = useState(isSuperAdminLoggedIn)
   const [students, setStudents] = useState([])
   const [editingStudent, setEditingStudent] = useState(null)
   const [studentsLoading, setStudentsLoading] = useState(true)
@@ -365,6 +380,57 @@ const App = () => {
           )
         }
       />
+
+      {/* ── Super Admin Routes ──────────────────────────────── */}
+      <Route
+        path="/admin"
+        element={
+          superAdminAuthed
+            ? <Navigate to="/admin/dashboard" replace />
+            : <SuperAdminLoginPage onLogin={() => setSuperAdminAuthed(true)} />
+        }
+      />
+      <Route
+        path="/admin/dashboard"
+        element={
+          <SuperAdminGuard>
+            <SuperAdminDashboard />
+          </SuperAdminGuard>
+        }
+      />
+      <Route
+        path="/admin/subscriptions/active"
+        element={
+          <SuperAdminGuard>
+            <SuperAdminActiveSubscriptions />
+          </SuperAdminGuard>
+        }
+      />
+      <Route
+        path="/admin/subscriptions/requests"
+        element={
+          <SuperAdminGuard>
+            <SuperAdminSubscriptionRequests />
+          </SuperAdminGuard>
+        }
+      />
+      <Route
+        path="/admin/accounts"
+        element={
+          <SuperAdminGuard>
+            <SuperAdminRegisteredAccounts />
+          </SuperAdminGuard>
+        }
+      />
+      <Route
+        path="/admin/transactions"
+        element={
+          <SuperAdminGuard>
+            <SuperAdminTransactions />
+          </SuperAdminGuard>
+        }
+      />
+
       <Route path="*" element={<Navigate to={isLoggedIn ? "/dashboard" : "/"} replace />} />
     </Routes>
   )
