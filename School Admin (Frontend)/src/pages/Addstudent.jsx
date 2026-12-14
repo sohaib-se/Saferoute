@@ -97,15 +97,24 @@ const Addstudent = ({
   const handlePhotoChange = (e) => {
     const file = e.target.files && e.target.files[0];
     if (file) {
+      if (file.size > 5 * 1024 * 1024) {
+        alert('Please choose an image file smaller than 5MB.');
+        e.target.value = '';
+        return;
+      }
       setPhotoFile(file);
       const url = URL.createObjectURL(file);
       setFormData((prev) => ({ ...prev, photoUrl: url }));
     }
+    // Reset file input value so selecting the same file again fires onChange
+    e.target.value = '';
   };
 
   const handleRemovePhoto = () => {
     setPhotoFile(null);
     setFormData((prev) => ({ ...prev, photoUrl: null }));
+    const input = document.getElementById('student-photo-upload-input');
+    if (input) input.value = '';
   };
 
   const handleSubmit = async (e) => {
@@ -115,9 +124,13 @@ const Addstudent = ({
     setIsSubmitting(true);
     try {
       const previousPhotoUrl = studentToEdit?.photo_url || studentToEdit?.photoUrl;
-      let finalPhotoUrl = formData.photoUrl;
+      // Never allow a temporary blob: preview URL to be saved as the final photo URL
+      let finalPhotoUrl =
+        formData.photoUrl && !formData.photoUrl.startsWith('blob:')
+          ? formData.photoUrl
+          : previousPhotoUrl || null;
 
-      // If user uploaded a new local file, upload it to Supabase Storage
+      // If user selected a new local file, upload it to Supabase Storage
       if (photoFile) {
         try {
           const uploadedUrl = await uploadStudentPhoto(photoFile, formData.id || formData.name);
@@ -132,7 +145,8 @@ const Addstudent = ({
           }
         } catch (uploadErr) {
           console.error('Failed to upload student photo:', uploadErr);
-          alert('Note: Photo could not be uploaded to storage. Saving student record.');
+          alert('Note: Photo could not be uploaded to storage: ' + (uploadErr.message || 'Unknown error') + '. Saving student record.');
+          finalPhotoUrl = previousPhotoUrl || null;
         }
       } else if (!formData.photoUrl && previousPhotoUrl) {
         // If photo was explicitly cleared/removed
@@ -193,15 +207,17 @@ const Addstudent = ({
 
     setIsSubmitting(true);
     try {
-      let finalPhotoUrl = formData.photoUrl;
+      let finalPhotoUrl = null;
       if (photoFile) {
         try {
           const uploadedUrl = await uploadStudentPhoto(photoFile, formData.id || formData.name);
           if (uploadedUrl) {
             finalPhotoUrl = uploadedUrl;
+            await cleanupStudentPhotos(formData.id || formData.name, uploadedUrl);
           }
         } catch (uploadErr) {
           console.error('Failed to upload student photo:', uploadErr);
+          alert('Note: Photo could not be uploaded to storage: ' + (uploadErr.message || 'Unknown error'));
         }
       }
 
@@ -220,9 +236,13 @@ const Addstudent = ({
           ...formData,
           photoUrl: finalPhotoUrl,
           photo_url: finalPhotoUrl,
+          name: formData.name,
           id: formattedId,
+          class: formData.class,
+          class_grade: formData.class,
           route: formData.driver ? `Driver: ${formData.driver}` : 'Route 1',
           vehicle: formData.vehicle || 'Bus 12',
+          status: formData.status || 'Waiting',
           initials: calculatedInitials,
           avatarBg: 'bg-blue-100 text-blue-600',
         });
@@ -237,6 +257,8 @@ const Addstudent = ({
         rollNo: '',
         photoUrl: null,
       }));
+      const input = document.getElementById('student-photo-upload-input');
+      if (input) input.value = '';
     } finally {
       setIsSubmitting(false);
     }

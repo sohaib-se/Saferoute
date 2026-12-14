@@ -1,6 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { supabase } from '../../lib/supabaseClient';
-import { getCurrentSchoolId } from '../../lib/session';
 import { getSchoolProfile } from '../../services/schoolProfileService';
 import { getUnreadNotificationCount } from '../../services/notificationsService';
 import {

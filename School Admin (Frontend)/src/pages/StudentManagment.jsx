@@ -38,10 +38,6 @@ const StudentManagment = ({
   const handleSaveStudent = (updatedStudent) => {
     if (onUpdateStudent) {
       onUpdateStudent(updatedStudent);
-    } else {
-      setLocalStudents(
-        localStudents.map((s) => (s.id === updatedStudent.id ? updatedStudent : s))
-      );
     }
   };
 
@@ -56,10 +52,6 @@ const StudentManagment = ({
 
     if (onDeleteStudent) {
       onDeleteStudent(student.dbId || student.id);
-    } else {
-      setLocalStudents((prev) =>
-        prev.filter((s) => (s.dbId || s.id) !== (student.dbId || student.id))
-      );
     }
   };
 

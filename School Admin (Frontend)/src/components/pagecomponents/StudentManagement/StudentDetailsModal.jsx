@@ -16,26 +16,38 @@ const StudentDetailsModal = ({ student, isOpen, onClose, onEdit }) => {
     >
       <div>
         <div className="p-6 space-y-4 max-h-[70vh] overflow-y-auto custom-scrollbar">
-          {student.photoUrl && (
-            <div className="flex items-center gap-3.5 p-3 bg-slate-50/80 rounded-xl border border-slate-200/80">
+          <div className="flex items-center gap-3.5 p-3 bg-slate-50/80 rounded-xl border border-slate-200/80">
+            {student.photoUrl ? (
               <img
                 src={student.photoUrl}
                 alt={student.name}
-                className="w-14 h-14 rounded-xl object-cover border border-slate-200 shadow-2xs"
+                className="w-14 h-14 rounded-xl object-cover border border-slate-200 shadow-2xs shrink-0"
+                onError={(e) => {
+                  e.currentTarget.style.display = 'none';
+                  const fallback = e.currentTarget.parentElement?.querySelector('.detail-fallback-avatar');
+                  if (fallback) fallback.classList.remove('hidden');
+                }}
               />
-              <div>
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                  Student Portrait
-                </span>
-                <span className="text-xs font-semibold text-slate-800">
-                  {student.name}
-                </span>
-                <span className="text-[11px] text-emerald-600 font-medium block">
-                  Digital bus pass photo active
-                </span>
-              </div>
+            ) : null}
+            <div
+              className={`detail-fallback-avatar w-14 h-14 rounded-xl ${student.avatarBg || 'bg-blue-100 text-blue-600'} font-bold flex items-center justify-center text-base shrink-0 shadow-2xs ${
+                student.photoUrl ? 'hidden' : ''
+              }`}
+            >
+              {student.initials || 'ST'}
             </div>
-          )}
+            <div>
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                Student Portrait
+              </span>
+              <span className="text-xs font-semibold text-slate-800">
+                {student.name}
+              </span>
+              <span className="text-[11px] text-emerald-600 font-medium block">
+                {student.photoUrl ? 'Digital bus pass photo active' : 'Avatar initials active'}
+              </span>
+            </div>
+          </div>
 
           <div className="bg-slate-50/70 rounded-xl border border-slate-200/80 p-4 grid grid-cols-2 gap-4">
             <div>

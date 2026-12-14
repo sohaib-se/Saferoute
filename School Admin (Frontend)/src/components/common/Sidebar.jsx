@@ -24,6 +24,7 @@ const isValidUUID = (val) =>
 const Sidebar = ({ onLogout, currentPage = 'Dashboard', onNavigate }) => {
   const [activeSosCount, setActiveSosCount] = useState(0);
   const [unreadNotifCount, setUnreadNotifCount] = useState(0);
+  const [hasActiveLiveTrip, setHasActiveLiveTrip] = useState(false);
 
   const fetchBadgeCounts = async (forceRefresh = false) => {
     try {
@@ -47,6 +48,38 @@ const Sidebar = ({ onLogout, currentPage = 'Dashboard', onNavigate }) => {
       // 2. Live unread admin notifications count (cached)
       const notifCount = await getUnreadNotificationCount(forceRefresh);
       setUnreadNotifCount(notifCount);
+
+      // 3. Active live trip detection
+      let tripQuery = supabase
+        .from('trips')
+        .select('*', { count: 'exact', head: true })
+        .in('overall_status', ['pickup_active', 'dropoff_active']);
+
+      if (isValidUUID(schoolId)) {
+        tripQuery = tripQuery.or(`school_id.eq.${schoolId},school_id.is.null`);
+      }
+
+      const { count: tripCount, error: tripErr } = await tripQuery;
+      let activeTripExists = !tripErr && typeof tripCount === 'number' && tripCount > 0;
+
+      // Secondary check: active vehicle locations transmitting telemetry
+      if (!activeTripExists) {
+        let locQuery = supabase
+          .from('vehicle_locations')
+          .select('*', { count: 'exact', head: true })
+          .eq('is_active', true);
+
+        if (isValidUUID(schoolId)) {
+          locQuery = locQuery.or(`school_id.eq.${schoolId},school_id.is.null`);
+        }
+
+        const { count: locCount, error: locErr } = await locQuery;
+        if (!locErr && typeof locCount === 'number' && locCount > 0) {
+          activeTripExists = true;
+        }
+      }
+
+      setHasActiveLiveTrip(activeTripExists);
     } catch (e) {
       console.warn('Failed to fetch sidebar badge counts:', e);
     }
@@ -74,10 +107,28 @@ const Sidebar = ({ onLogout, currentPage = 'Dashboard', onNavigate }) => {
       })
       .subscribe();
 
+    // Real-time listener for trips table status changes
+    const tripsChannel = supabase
+      .channel('sidebar:trips_status')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'trips' }, () => {
+        fetchBadgeCounts(true);
+      })
+      .subscribe();
+
+    // Real-time listener for vehicle_locations telemetry
+    const locsChannel = supabase
+      .channel('sidebar:locs_status')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'vehicle_locations' }, () => {
+        fetchBadgeCounts(true);
+      })
+      .subscribe();
+
     return () => {
       clearInterval(interval);
       supabase.removeChannel(sosChannel);
       supabase.removeChannel(notifChannel);
+      supabase.removeChannel(tripsChannel);
+      supabase.removeChannel(locsChannel);
     };
   }, []);
 
@@ -89,7 +140,7 @@ const Sidebar = ({ onLogout, currentPage = 'Dashboard', onNavigate }) => {
     { label: 'Vehicles', icon: MdDirectionsBus },
     { label: 'Routes', icon: MdRoute },
     { label: 'Trips', icon: MdAccessTime },
-    { label: 'Live Tracking', icon: MdLocationOn, liveDot: true },
+    { label: 'Live Tracking', icon: MdLocationOn, liveDot: hasActiveLiveTrip },
     {
       label: 'Notifications',
       icon: MdNotifications,

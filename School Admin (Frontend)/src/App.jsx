@@ -80,11 +80,11 @@ const App = () => {
     navigate(route)
   }, [navigate])
 
-  const fetchStudentsList = useCallback(async () => {
+  const fetchStudentsList = useCallback(async (force = false) => {
     if (!isLoggedIn) return;
     try {
       setStudentsLoading(true);
-      const data = await getStudents(false);
+      const data = await getStudents(force);
       setStudents(data);
     } catch (err) {
       console.error('Failed to fetch students in App:', err);
@@ -128,11 +128,11 @@ const App = () => {
     setStudentsLoading(true);
     try {
       await addStudent(newStudent);
-      await fetchStudentsList();
+      await fetchStudentsList(true);
     } catch (err) {
       console.error('Failed to create student:', err);
       alert('Failed to save student: ' + (err.message || 'Unknown error'));
-      await fetchStudentsList();
+      await fetchStudentsList(true);
     } finally {
       setStudentsLoading(false);
     }
@@ -145,12 +145,12 @@ const App = () => {
       const studentId = updatedStudent.dbId || updatedStudent.id;
       if (studentId) {
         await updateStudent(studentId, updatedStudent);
-        await fetchStudentsList();
+        await fetchStudentsList(true);
       }
     } catch (err) {
       console.error('Failed to update student:', err);
       alert('Failed to update student: ' + (err.message || 'Unknown error'));
-      await fetchStudentsList();
+      await fetchStudentsList(true);
     } finally {
       setStudentsLoading(false);
     }
@@ -164,12 +164,12 @@ const App = () => {
     try {
       if (studentDbId) {
         await deleteStudent(studentDbId);
-        await fetchStudentsList();
+        await fetchStudentsList(true);
       }
     } catch (err) {
       console.error('Failed to delete student:', err);
       alert('Failed to delete student: ' + (err.message || 'Unknown error'));
-      await fetchStudentsList();
+      await fetchStudentsList(true);
     } finally {
       setStudentsLoading(false);
     }

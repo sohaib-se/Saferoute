@@ -183,20 +183,27 @@ const StudentsTableSection = ({
                     {startIndex + idx + 1}
                   </td>
                   <td className="py-3.5 px-4">
-                    {student.photoUrl ? (
-                      <img
-                        src={student.photoUrl}
-                        alt={student.name}
-                        className="w-8 h-8 rounded-full object-cover border border-slate-200"
-                        onError={(e) => {
-                          e.currentTarget.style.display = 'none';
-                        }}
-                      />
-                    ) : (
-                      <div className={`w-8 h-8 rounded-full ${student.avatarBg} font-bold flex items-center justify-center text-xs`}>
+                    <div className="flex items-center">
+                      {student.photoUrl ? (
+                        <img
+                          src={student.photoUrl}
+                          alt={student.name}
+                          className="w-8 h-8 rounded-full object-cover shrink-0 border border-slate-200 shadow-2xs"
+                          onError={(e) => {
+                            e.currentTarget.style.display = 'none';
+                            const sibling = e.currentTarget.parentElement?.querySelector('.student-fallback-initials');
+                            if (sibling) sibling.classList.remove('hidden');
+                          }}
+                        />
+                      ) : null}
+                      <div
+                        className={`student-fallback-initials w-8 h-8 rounded-full ${student.avatarBg} font-bold flex items-center justify-center text-xs shrink-0 ${
+                          student.photoUrl ? 'hidden' : ''
+                        }`}
+                      >
                         {student.initials}
                       </div>
-                    )}
+                    </div>
                   </td>
                   <td className="py-3.5 px-6">
                     <div className="font-bold text-slate-900 text-xs leading-tight">{student.name}</div>

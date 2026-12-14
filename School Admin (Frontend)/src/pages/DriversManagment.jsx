@@ -47,11 +47,11 @@ const DriversManagment = ({
     setLoading(true);
     try {
       await addDriver(newDriver);
-      await fetchDriversList();
+      await fetchDriversList(true);
     } catch (err) {
       console.error('Failed to create driver:', err);
       alert('Failed to save driver to database: ' + (err.message || 'Unknown error'));
-      await fetchDriversList();
+      await fetchDriversList(true);
     } finally {
       setLoading(false);
     }
@@ -63,12 +63,12 @@ const DriversManagment = ({
     try {
       if (updatedDriver.id) {
         await updateDriver(updatedDriver.id, updatedDriver);
-        await fetchDriversList();
+        await fetchDriversList(true);
       }
     } catch (err) {
       console.error('Failed to update driver:', err);
       alert('Failed to update driver in database: ' + (err.message || 'Unknown error'));
-      await fetchDriversList();
+      await fetchDriversList(true);
     } finally {
       setLoading(false);
     }
@@ -93,11 +93,11 @@ const DriversManagment = ({
 
     try {
       await deleteDriver(driverId);
-      await fetchDriversList();
+      await fetchDriversList(true);
     } catch (err) {
       console.error('Failed to delete driver:', err);
       alert('Failed to delete driver from database: ' + (err.message || 'Unknown error'));
-      await fetchDriversList();
+      await fetchDriversList(true);
     } finally {
       setLoading(false);
     }

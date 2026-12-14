@@ -4,9 +4,11 @@ import {
   createAppCredential,
   getSchoolCredentialsMap,
   getDeterministicFallbackCode,
+  clearCredentialsCache,
 } from './appCredentialsService';
 import { clearVehiclesCache } from './vehiclesService';
 import { fetchWithCache, invalidateCache } from './cacheEngine';
+import { deleteDriverPhoto } from './storageService';
 
 export const clearDriversCache = () => {
   invalidateCache('drivers');
@@ -312,6 +314,19 @@ export const deleteDriver = async (driverId) => {
     .eq('school_id', schoolId)
     .maybeSingle();
 
+  // 1. Delete app_credentials for this driver if any
+  try {
+    await supabase
+      .from('app_credentials')
+      .delete()
+      .eq('user_id', driverId)
+      .eq('school_id', schoolId);
+    clearCredentialsCache();
+  } catch (credErr) {
+    console.warn('Could not remove app credentials for deleted driver:', credErr);
+  }
+
+  // 2. Delete driver record
   const { error } = await supabase
     .from('drivers')
     .delete()
@@ -323,7 +338,7 @@ export const deleteDriver = async (driverId) => {
     throw error;
   }
 
-  // Delete driver's photo from storage if existed
+  // 3. Delete driver's photo from storage if existed
   const existingPhoto = driverToDelete?.photo_url || driverToDelete?.profile_image;
   if (existingPhoto) {
     deleteDriverPhoto(existingPhoto).catch((err) => {
@@ -331,6 +346,7 @@ export const deleteDriver = async (driverId) => {
     });
   }
 
+  // 4. Unassign from vehicles if assigned
   if (driverToDelete?.name) {
     try {
       await supabase

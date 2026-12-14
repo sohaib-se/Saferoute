@@ -86,7 +86,10 @@ export const addStudent = async (studentData) => {
       : `#${studentData.id}`
     : `#ST-${Math.floor(1000 + Math.random() * 9000)}`;
 
-  const finalPhoto = studentData.photoUrl || studentData.photo_url || null;
+  let finalPhoto = studentData.photoUrl || studentData.photo_url || null;
+  if (typeof finalPhoto === 'string' && finalPhoto.startsWith('blob:')) {
+    finalPhoto = null;
+  }
 
   const { data, error } = await supabase
     .from('students')
@@ -147,10 +150,12 @@ export const updateStudent = async (studentDbId, studentData) => {
     address: studentData.address,
   };
 
-  if ('photoUrl' in studentData) {
-    updatePayload.photo_url = studentData.photoUrl;
-  } else if ('photo_url' in studentData) {
-    updatePayload.photo_url = studentData.photo_url;
+  if ('photoUrl' in studentData || 'photo_url' in studentData) {
+    let p = studentData.photoUrl !== undefined ? studentData.photoUrl : studentData.photo_url;
+    if (typeof p === 'string' && p.startsWith('blob:')) {
+      p = null;
+    }
+    updatePayload.photo_url = p;
   }
 
   const isUuid = (val) =>

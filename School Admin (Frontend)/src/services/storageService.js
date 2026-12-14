@@ -125,8 +125,9 @@ export const uploadStudentPhoto = async (file, studentCodeOrId = 'student') => {
   if (!file) return null;
 
   const schoolId = getCurrentSchoolId() || 'default-school';
-  const cleanId = String(studentCodeOrId).replace(/[^a-zA-Z0-9_-]/g, '') || 'photo';
-  const fileExt = file.name ? file.name.split('.').pop().toLowerCase() : 'jpg';
+  const rawId = String(studentCodeOrId || 'student').trim();
+  const cleanId = rawId.replace(/[^a-zA-Z0-9_-]/g, '') || 'photo';
+  const fileExt = (file.name ? file.name.split('.').pop() : 'jpg').toLowerCase().replace(/[^a-z0-9]/gi, '') || 'jpg';
   const uniqueTimestamp = Date.now();
   const filePath = `${schoolId}/${cleanId}_${uniqueTimestamp}.${fileExt}`;
 
@@ -147,7 +148,7 @@ export const uploadStudentPhoto = async (file, studentCodeOrId = 'student') => {
     .from('student-photos')
     .getPublicUrl(filePath);
 
-  return publicUrlData.publicUrl;
+  return publicUrlData?.publicUrl || null;
 };
 
 /**

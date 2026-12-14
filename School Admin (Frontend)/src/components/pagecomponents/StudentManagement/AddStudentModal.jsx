@@ -104,10 +104,16 @@ const AddStudentModal = ({
   const handlePhotoUpload = (e) => {
     const file = e.target.files && e.target.files[0];
     if (file) {
+      if (file.size > 5 * 1024 * 1024) {
+        alert('Please choose an image file smaller than 5MB.');
+        e.target.value = '';
+        return;
+      }
       setPhotoFile(file);
       const url = URL.createObjectURL(file);
       setFormData((prev) => ({ ...prev, photoUrl: url }));
     }
+    e.target.value = '';
   };
 
   const handleRemovePhoto = () => {
@@ -120,7 +126,11 @@ const AddStudentModal = ({
     if (!formData.name) return;
 
     const previousPhotoUrl = student?.photo_url || student?.photoUrl;
-    let finalPhotoUrl = formData.photoUrl;
+    // Never allow a temporary blob: preview URL to be saved as the final photo URL
+    let finalPhotoUrl =
+      formData.photoUrl && !formData.photoUrl.startsWith('blob:')
+        ? formData.photoUrl
+        : previousPhotoUrl || null;
 
     if (photoFile) {
       try {
@@ -134,6 +144,8 @@ const AddStudentModal = ({
         }
       } catch (err) {
         console.error('Failed to upload student photo:', err);
+        alert('Note: Photo could not be uploaded to storage: ' + (err.message || 'Unknown error'));
+        finalPhotoUrl = previousPhotoUrl || null;
       }
     } else if (!formData.photoUrl && previousPhotoUrl) {
       await deleteStudentPhoto(previousPhotoUrl);
