@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MdErrorOutline, MdArrowForward } from 'react-icons/md';
+import { supabaseUrl } from '../../../lib/supabaseClient';
 
 const RegisterForm = ({ onRegister }) => {
   const [formData, setFormData] = useState({
@@ -30,7 +31,6 @@ const RegisterForm = ({ onRegister }) => {
     }
 
     try {
-      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'http://127.0.0.1:54321';
       const response = await fetch(`${supabaseUrl}/functions/v1/school-account`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
