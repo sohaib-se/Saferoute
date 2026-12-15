@@ -31,12 +31,12 @@ const LandingCTA = () => {
                 <span>Register Your School</span>
                 <MdArrowForward className="w-4 h-4" />
               </Link>
-              <Link
-                to="/login"
+              <a
+                href="#pricing"
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 bg-white/15 hover:bg-white/25 border border-white/25 text-white rounded-xl text-xs font-semibold backdrop-blur-xs transition-all cursor-pointer"
               >
-                <span>Access Admin Portal</span>
-              </Link>
+                <span>View Plans &amp; Pricing</span>
+              </a>
             </div>
 
             {/* Proof Badges */}

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MdSearch, MdSchool, MdClose, MdEmail, MdPhone, MdLocationOn, MdPeople } from 'react-icons/md';
+import { MdSearch, MdSchool, MdClose, MdEmail, MdPhone, MdLocationOn, MdPeople, MdPending } from 'react-icons/md';
 
 const AccountTypeBadge = ({ type }) => {
   if (type === 'subscribed')
@@ -31,6 +31,16 @@ const SubStatusBadge = ({ status }) => {
   );
 };
 
+const InfoItem = ({ icon: Icon, label, value }) => (
+  <div className="flex items-start gap-2">
+    <Icon size={14} className="text-slate-400 mt-0.5 shrink-0" />
+    <div>
+      <p className="text-[11px] text-slate-400">{label}</p>
+      <p className="text-xs font-semibold text-slate-700 break-all">{value || '—'}</p>
+    </div>
+  </div>
+);
+
 const DetailModal = ({ school, onClose }) => (
   <div
     className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
@@ -57,17 +67,17 @@ const DetailModal = ({ school, onClose }) => (
           <div className="w-14 h-14 rounded-2xl bg-slate-100 text-slate-500 flex items-center justify-center shrink-0">
             <MdSchool size={28} />
           </div>
-          <div>
-            <p className="text-sm font-bold text-slate-900">{school.schoolName}</p>
-            <p className="text-xs text-slate-500">ID: {school.id}</p>
+          <div className="min-w-0">
+            <p className="text-sm font-bold text-slate-900 truncate">{school.schoolName}</p>
+            <p className="text-xs text-slate-500 font-mono truncate">{school.id}</p>
           </div>
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          <InfoItem icon={MdEmail} label="Admin Email" value={school.email} />
+          <InfoItem icon={MdEmail} label="School Email" value={school.email} />
           <InfoItem icon={MdPhone} label="Phone" value={school.phone} />
           <InfoItem icon={MdLocationOn} label="City" value={school.city} />
-          <InfoItem icon={MdPeople} label="Students" value={school.studentCount} />
+          <InfoItem icon={MdPeople} label="Registered On" value={school.registeredOn} />
         </div>
 
         <div className="pt-3 border-t border-slate-100 grid grid-cols-2 gap-3">
@@ -86,35 +96,52 @@ const DetailModal = ({ school, onClose }) => (
             </span>
           </div>
           <div>
-            <p className="text-[11px] text-slate-400 mb-1">Registered</p>
-            <span className="text-xs font-semibold text-slate-700">{school.registeredOn}</span>
+            <p className="text-[11px] text-slate-400 mb-1">Pending Request</p>
+            <span
+              className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                school.pendingRequest
+                  ? 'bg-amber-50 text-amber-700 border-amber-100'
+                  : 'bg-slate-100 text-slate-500 border-slate-200'
+              }`}
+            >
+              {school.pendingRequest && <MdPending size={11} />}
+              {school.pendingRequest ? 'Yes' : 'No'}
+            </span>
           </div>
         </div>
+
+        {school.address && (
+          <div className="pt-3 border-t border-slate-100">
+            <p className="text-[11px] text-slate-400 mb-1">Campus Address</p>
+            <p className="text-xs font-medium text-slate-700 leading-relaxed">{school.address}</p>
+          </div>
+        )}
       </div>
     </div>
   </div>
 );
 
-const InfoItem = ({ icon: Icon, label, value }) => (
-  <div className="flex items-start gap-2">
-    <Icon size={14} className="text-slate-400 mt-0.5 shrink-0" />
-    <div>
-      <p className="text-[11px] text-slate-400">{label}</p>
-      <p className="text-xs font-semibold text-slate-700 break-all">{value}</p>
-    </div>
-  </div>
+const SkeletonRow = () => (
+  <tr>
+    {Array.from({ length: 7 }).map((_, i) => (
+      <td key={i} className="px-5 py-4">
+        <div className="h-3 bg-slate-200 rounded animate-pulse" />
+      </td>
+    ))}
+  </tr>
 );
 
-const RegisteredAccountsTable = ({ accounts }) => {
+const RegisteredAccountsTable = ({ accounts = [], loading = false }) => {
   const [search, setSearch] = useState('');
   const [filterType, setFilterType] = useState('all');
   const [detailSchool, setDetailSchool] = useState(null);
 
   const filtered = accounts.filter((a) => {
+    const q = search.toLowerCase();
     const matchSearch =
-      a.schoolName.toLowerCase().includes(search.toLowerCase()) ||
-      a.email.toLowerCase().includes(search.toLowerCase()) ||
-      a.city.toLowerCase().includes(search.toLowerCase());
+      (a.schoolName || '').toLowerCase().includes(q) ||
+      (a.email || '').toLowerCase().includes(q) ||
+      (a.city || '').toLowerCase().includes(q);
     const matchType = filterType === 'all' || a.accountType === filterType;
     return matchSearch && matchType;
   });
@@ -177,7 +204,7 @@ const RegisteredAccountsTable = ({ accounts }) => {
               <tr className="bg-slate-50 border-b border-slate-100">
                 {[
                   'School Name',
-                  'Admin',
+                  'Admin Email',
                   'City',
                   'Registered',
                   'Account Type',
@@ -194,7 +221,13 @@ const RegisteredAccountsTable = ({ accounts }) => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
-              {filtered.length === 0 ? (
+              {loading ? (
+                <>
+                  <SkeletonRow />
+                  <SkeletonRow />
+                  <SkeletonRow />
+                </>
+              ) : filtered.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="px-5 py-10 text-center text-slate-400 text-xs">
                     No accounts found.
@@ -205,13 +238,13 @@ const RegisteredAccountsTable = ({ accounts }) => {
                   <tr key={acc.id} className="hover:bg-slate-50/60 transition-colors">
                     <td className="px-5 py-3.5">
                       <p className="font-semibold text-slate-800">{acc.schoolName}</p>
-                      <p className="text-[11px] text-slate-400">{acc.id}</p>
+                      <p className="text-[11px] text-slate-400 font-mono">{acc.id.slice(0, 8)}</p>
                     </td>
                     <td className="px-5 py-3.5">
-                      <p className="font-medium text-slate-700">{acc.adminName}</p>
-                      <p className="text-[11px] text-slate-400">{acc.email}</p>
+                      <p className="font-medium text-slate-700 break-all">{acc.email || '—'}</p>
+                      <p className="text-[11px] text-slate-400">{acc.phone || ''}</p>
                     </td>
-                    <td className="px-5 py-3.5 text-slate-600">{acc.city}</td>
+                    <td className="px-5 py-3.5 text-slate-600">{acc.city || '—'}</td>
                     <td className="px-5 py-3.5 text-slate-600">{acc.registeredOn}</td>
                     <td className="px-5 py-3.5">
                       <AccountTypeBadge type={acc.accountType} />

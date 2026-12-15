@@ -28,7 +28,7 @@ const ScreenshotModal = ({ url, name, onClose }) => (
       <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-100">
         <div>
           <p className="text-sm font-bold text-slate-800">Transaction Receipt</p>
-          <p className="text-[11px] text-slate-400">{name}</p>
+          <p className="text-[11px] text-slate-400">{name || 'Receipt'}</p>
         </div>
         <button
           type="button"
@@ -39,33 +39,50 @@ const ScreenshotModal = ({ url, name, onClose }) => (
         </button>
       </div>
       <div className="p-4 bg-slate-50">
-        <img
-          src={url}
-          alt="Transaction receipt"
-          className="w-full rounded-xl border border-slate-200 object-contain max-h-[60vh]"
-        />
+        {url ? (
+          <img
+            src={url}
+            alt="Transaction receipt"
+            className="w-full rounded-xl border border-slate-200 object-contain max-h-[60vh]"
+          />
+        ) : (
+          <p className="py-10 text-center text-xs text-slate-400">
+            No screenshot was attached to this transaction.
+          </p>
+        )}
       </div>
     </div>
   </div>
 );
 
-const TransactionsTable = ({ transactions }) => {
+const SkeletonRow = () => (
+  <tr>
+    {Array.from({ length: 9 }).map((_, i) => (
+      <td key={i} className="px-4 py-4">
+        <div className="h-3 bg-slate-200 rounded animate-pulse" />
+      </td>
+    ))}
+  </tr>
+);
+
+const TransactionsTable = ({ transactions = [], loading = false }) => {
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
   const [previewItem, setPreviewItem] = useState(null);
 
   const filtered = transactions.filter((t) => {
+    const q = search.toLowerCase();
     const matchSearch =
-      t.schoolName.toLowerCase().includes(search.toLowerCase()) ||
-      t.id.toLowerCase().includes(search.toLowerCase()) ||
-      t.reference.toLowerCase().includes(search.toLowerCase());
+      (t.schoolName || '').toLowerCase().includes(q) ||
+      (t.id || '').toLowerCase().includes(q) ||
+      (t.reference || '').toLowerCase().includes(q);
     const matchStatus = filterStatus === 'all' || t.status === filterStatus;
     return matchSearch && matchStatus;
   });
 
   const verifiedTotal = filtered
     .filter((t) => t.status === 'verified')
-    .reduce((sum, t) => sum + t.amount, 0);
+    .reduce((sum, t) => sum + (t.amount || 0), 0);
 
   const filters = [
     { key: 'all', label: 'All' },
@@ -139,7 +156,12 @@ const TransactionsTable = ({ transactions }) => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
-              {filtered.length === 0 ? (
+              {loading ? (
+                <>
+                  <SkeletonRow />
+                  <SkeletonRow />
+                </>
+              ) : filtered.length === 0 ? (
                 <tr>
                   <td colSpan={9} className="px-5 py-10 text-center text-slate-400 text-xs">
                     No transactions found.
@@ -148,7 +170,9 @@ const TransactionsTable = ({ transactions }) => {
               ) : (
                 filtered.map((txn) => (
                   <tr key={txn.id} className="hover:bg-slate-50/60 transition-colors">
-                    <td className="px-4 py-3.5 font-mono text-[11px] text-slate-500">{txn.id}</td>
+                    <td className="px-4 py-3.5 font-mono text-[11px] text-slate-500">
+                      {txn.id.slice(0, 8)}
+                    </td>
                     <td className="px-4 py-3.5">
                       <p className="font-semibold text-slate-800">{txn.schoolName}</p>
                     </td>
@@ -158,18 +182,19 @@ const TransactionsTable = ({ transactions }) => {
                       </span>
                     </td>
                     <td className="px-4 py-3.5 font-semibold text-slate-800">
-                      PKR {txn.amount.toLocaleString()}
+                      PKR {(txn.amount || 0).toLocaleString()}
                     </td>
                     <td className="px-4 py-3.5 text-slate-600 whitespace-nowrap">{txn.date}</td>
                     <td className="px-4 py-3.5 text-slate-600">{txn.paymentMethod}</td>
-                    <td className="px-4 py-3.5 font-mono text-[11px] text-slate-500">
+                    <td className="px-4 py-3.5 text-slate-600 max-w-[160px] truncate" title={txn.reference}>
                       {txn.reference}
                     </td>
                     <td className="px-4 py-3.5">
                       <button
                         type="button"
                         onClick={() => setPreviewItem(txn)}
-                        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-violet-50 hover:text-violet-600 text-slate-600 text-[11px] font-semibold transition-colors cursor-pointer"
+                        disabled={!txn.screenshotUrl}
+                        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-violet-50 hover:text-violet-600 disabled:opacity-50 disabled:cursor-not-allowed text-slate-600 text-[11px] font-semibold transition-colors cursor-pointer"
                       >
                         <MdImage size={13} />
                         View

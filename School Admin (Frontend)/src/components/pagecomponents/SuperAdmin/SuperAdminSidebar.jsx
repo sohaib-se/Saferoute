@@ -10,7 +10,6 @@ import {
 } from 'react-icons/md';
 import safeRouteLogo from '../../../assets/logo.png';
 import { superAdminLogout } from '../../../data/superadminDummyData';
-import { DUMMY_SUBSCRIPTION_REQUESTS } from '../../../data/superadminDummyData';
 
 const NAV_ITEMS = [
   {
@@ -50,8 +49,7 @@ const SuperAdminSidebar = ({ pendingCount }) => {
     navigate('/admin', { replace: true });
   };
 
-  const pending =
-    pendingCount ?? DUMMY_SUBSCRIPTION_REQUESTS.filter((r) => r.status === 'pending').length;
+  const pending = pendingCount ?? 0;
 
   return (
     <aside className="w-[240px] flex-shrink-0 flex flex-col justify-between h-screen sticky top-0 z-40 select-none bg-[#0F172A] font-sans">

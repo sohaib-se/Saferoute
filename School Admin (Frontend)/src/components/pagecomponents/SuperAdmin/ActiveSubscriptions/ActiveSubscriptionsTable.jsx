@@ -17,17 +17,27 @@ const StatusBadge = ({ status }) => {
       </span>
     );
   return (
-    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500">
+    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500 capitalize">
       {status}
     </span>
   );
 };
 
-const ActiveSubscriptionsTable = ({ subscriptions }) => {
+const SkeletonRow = () => (
+  <tr>
+    {Array.from({ length: 6 }).map((_, i) => (
+      <td key={i} className="px-5 py-4">
+        <div className="h-3 bg-slate-200 rounded animate-pulse" />
+      </td>
+    ))}
+  </tr>
+);
+
+const ActiveSubscriptionsTable = ({ subscriptions = [], loading = false }) => {
   const [search, setSearch] = useState('');
 
   const filtered = subscriptions.filter((s) =>
-    s.schoolName.toLowerCase().includes(search.toLowerCase())
+    (s.schoolName || '').toLowerCase().includes(search.toLowerCase())
   );
 
   return (
@@ -65,10 +75,15 @@ const ActiveSubscriptionsTable = ({ subscriptions }) => {
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-50">
-            {filtered.length === 0 ? (
+            {loading ? (
+              <>
+                <SkeletonRow />
+                <SkeletonRow />
+              </>
+            ) : filtered.length === 0 ? (
               <tr>
                 <td colSpan={6} className="px-5 py-10 text-center text-slate-400 text-xs">
-                  No subscriptions found.
+                  No active subscriptions yet. Approve a subscription request to create one.
                 </td>
               </tr>
             ) : (
@@ -76,15 +91,16 @@ const ActiveSubscriptionsTable = ({ subscriptions }) => {
                 <tr key={sub.id} className="hover:bg-slate-50/60 transition-colors">
                   <td className="px-5 py-3.5">
                     <p className="font-semibold text-slate-800">{sub.schoolName}</p>
-                    <p className="text-[11px] text-slate-400">{sub.id}</p>
+                    <p className="text-[11px] text-slate-400 font-mono">{sub.id.slice(0, 8)}</p>
                   </td>
                   <td className="px-5 py-3.5">
                     <span className="px-2 py-0.5 rounded-full bg-violet-50 text-violet-700 border border-violet-100 font-semibold text-[10px]">
-                      {planLabel[sub.plan] || sub.plan}
+                      {planLabel[sub.billingCycle] || sub.billingCycle || '—'} ·{' '}
+                      <span className="capitalize">{sub.plan}</span>
                     </span>
                   </td>
                   <td className="px-5 py-3.5 font-semibold text-slate-800">
-                    PKR {sub.amount.toLocaleString()}
+                    PKR {(sub.amount || 0).toLocaleString()}
                   </td>
                   <td className="px-5 py-3.5 text-slate-600">{sub.startDate}</td>
                   <td className="px-5 py-3.5 text-slate-600">{sub.expiryDate}</td>

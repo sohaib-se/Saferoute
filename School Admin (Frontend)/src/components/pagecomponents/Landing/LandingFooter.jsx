@@ -41,6 +41,7 @@ const LandingFooter = () => {
               <li><a href="#features" className="hover:text-blue-600 transition-colors">Driver SOS Panic Link</a></li>
               <li><a href="#features" className="hover:text-blue-600 transition-colors">Attendance Manifests</a></li>
               <li><a href="#features" className="hover:text-blue-600 transition-colors">Geofence Safe Zones</a></li>
+              <li><a href="#pricing" className="hover:text-blue-600 transition-colors">View Pricing &amp; Plans</a></li>
             </ul>
           </div>
 

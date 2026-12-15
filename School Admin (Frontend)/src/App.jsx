@@ -3,6 +3,7 @@ import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-
 import { getStudents, addStudent, updateStudent, deleteStudent } from './services/studentsService'
 import { clearAllCaches } from './services/cacheUtils'
 import { isSuperAdminLoggedIn } from './data/superadminDummyData'
+import { getPendingPurchase } from './data/pricingPlans'
 import DashboardPage from './pages/DashboardPage'
 import ParentManagment from './pages/ParentManagment'
 import StudentManagment from './pages/StudentManagment'
@@ -128,6 +129,12 @@ const App = () => {
       localStorage.setItem('user', JSON.stringify(user))
     }
     setIsLoggedIn(true)
+    // If the user was sent to login from the pricing gate, return to the
+    // landing page so the purchase modal re-opens automatically.
+    if (getPendingPurchase()) {
+      navigate('/', { replace: true })
+      return
+    }
     navigate('/dashboard', { replace: true })
   }
 
@@ -192,9 +199,11 @@ const App = () => {
 
   return (
     <Routes>
-      <Route path="/" element={isLoggedIn ? <Navigate to="/dashboard" replace /> : <LandingPage />} />
-      <Route path="/login" element={isLoggedIn ? <Navigate to="/dashboard" replace /> : <LoginPage onLogin={handleLogin} />} />
-      <Route path="/register" element={isLoggedIn ? <Navigate to="/dashboard" replace /> : <RegisterPage onRegister={handleLogin} />} />
+      {/* Landing / auth pages are always reachable, even when signed in,
+          so a school admin can browse pricing and return to the panel. */}
+      <Route path="/" element={<LandingPage />} />
+      <Route path="/login" element={<LoginPage onLogin={handleLogin} />} />
+      <Route path="/register" element={<RegisterPage onRegister={handleLogin} />} />
 
       {/* Authenticated Admin Routes with dedicated URLs */}
       <Route

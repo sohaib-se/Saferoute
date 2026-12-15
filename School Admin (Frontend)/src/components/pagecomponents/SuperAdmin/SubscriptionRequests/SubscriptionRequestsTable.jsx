@@ -34,7 +34,7 @@ const ScreenshotModal = ({ url, name, onClose }) => (
       <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-100">
         <div>
           <p className="text-sm font-bold text-slate-800">Payment Screenshot</p>
-          <p className="text-[11px] text-slate-400">{name}</p>
+          <p className="text-[11px] text-slate-400">{name || 'Screenshot'}</p>
         </div>
         <button
           type="button"
@@ -45,23 +45,39 @@ const ScreenshotModal = ({ url, name, onClose }) => (
         </button>
       </div>
       <div className="p-4 bg-slate-50">
-        <img
-          src={url}
-          alt="Payment screenshot"
-          className="w-full rounded-xl border border-slate-200 object-contain max-h-[60vh]"
-        />
+        {url ? (
+          <img
+            src={url}
+            alt="Payment screenshot"
+            className="w-full rounded-xl border border-slate-200 object-contain max-h-[60vh]"
+          />
+        ) : (
+          <p className="py-10 text-center text-xs text-slate-400">
+            No screenshot was attached to this request.
+          </p>
+        )}
       </div>
     </div>
   </div>
 );
 
-const SubscriptionRequestsTable = ({ requests, onUpdateRequest }) => {
+const SkeletonRow = ({ cols = 7 }) => (
+  <tr>
+    {Array.from({ length: cols }).map((_, i) => (
+      <td key={i} className="px-5 py-4">
+        <div className="h-3 bg-slate-200 rounded animate-pulse" />
+      </td>
+    ))}
+  </tr>
+);
+
+const SubscriptionRequestsTable = ({ requests = [], loading = false, updatingId = null, onUpdateRequest }) => {
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
   const [previewItem, setPreviewItem] = useState(null);
 
   const filtered = requests.filter((r) => {
-    const matchSearch = r.schoolName.toLowerCase().includes(search.toLowerCase());
+    const matchSearch = (r.schoolName || '').toLowerCase().includes(search.toLowerCase());
     const matchStatus = filterStatus === 'all' || r.status === filterStatus;
     return matchSearch && matchStatus;
   });
@@ -100,7 +116,6 @@ const SubscriptionRequestsTable = ({ requests, onUpdateRequest }) => {
             />
           </div>
 
-          {/* Status filter tabs */}
           <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
             {filters.map((f) => (
               <button
@@ -141,67 +156,80 @@ const SubscriptionRequestsTable = ({ requests, onUpdateRequest }) => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
-              {filtered.length === 0 ? (
+              {loading ? (
+                <>
+                  <SkeletonRow />
+                  <SkeletonRow />
+                  <SkeletonRow />
+                </>
+              ) : filtered.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="px-5 py-10 text-center text-slate-400 text-xs">
                     No requests found.
                   </td>
                 </tr>
               ) : (
-                filtered.map((req) => (
-                  <tr key={req.id} className="hover:bg-slate-50/60 transition-colors">
-                    <td className="px-5 py-3.5">
-                      <p className="font-semibold text-slate-800">{req.schoolName}</p>
-                      <p className="text-[11px] text-slate-400">{req.email}</p>
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <span className="px-2 py-0.5 rounded-full bg-violet-50 text-violet-700 border border-violet-100 font-semibold text-[10px] capitalize">
-                        {req.plan}
-                      </span>
-                    </td>
-                    <td className="px-5 py-3.5 font-semibold text-slate-800">
-                      PKR {req.amount.toLocaleString()}
-                    </td>
-                    <td className="px-5 py-3.5 text-slate-600">{req.submittedOn}</td>
-                    <td className="px-5 py-3.5">
-                      <button
-                        type="button"
-                        onClick={() => setPreviewItem(req)}
-                        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-violet-50 hover:text-violet-600 text-slate-600 text-[11px] font-semibold transition-colors cursor-pointer"
-                      >
-                        <MdImage size={13} />
-                        View
-                      </button>
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <StatusBadge status={req.status} />
-                    </td>
-                    <td className="px-5 py-3.5">
-                      {req.status === 'pending' ? (
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => onUpdateRequest(req.id, 'approved')}
-                            className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-[11px] font-semibold transition-colors cursor-pointer"
-                          >
-                            Approve
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => onUpdateRequest(req.id, 'declined')}
-                            className="px-3 py-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 text-[11px] font-semibold transition-colors cursor-pointer"
-                          >
-                            Decline
-                          </button>
-                        </div>
-                      ) : (
-                        <span className="text-[11px] text-slate-400 italic">
-                          {req.status === 'approved' ? 'Approved' : 'Declined'}
+                filtered.map((req) => {
+                  const busy = updatingId === req.id;
+                  return (
+                    <tr key={req.id} className="hover:bg-slate-50/60 transition-colors">
+                      <td className="px-5 py-3.5">
+                        <p className="font-semibold text-slate-800">{req.schoolName}</p>
+                        <p className="text-[11px] text-slate-400">{req.email || '—'}</p>
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <span className="px-2 py-0.5 rounded-full bg-violet-50 text-violet-700 border border-violet-100 font-semibold text-[10px] capitalize">
+                          {req.plan}
+                          <span className="ml-1 text-violet-400">({req.billingCycle})</span>
                         </span>
-                      )}
-                    </td>
-                  </tr>
-                ))
+                      </td>
+                      <td className="px-5 py-3.5 font-semibold text-slate-800">
+                        PKR {(req.amount || 0).toLocaleString()}
+                      </td>
+                      <td className="px-5 py-3.5 text-slate-600">{req.submittedOn}</td>
+                      <td className="px-5 py-3.5">
+                        <button
+                          type="button"
+                          onClick={() => setPreviewItem(req)}
+                          disabled={!req.screenshotUrl}
+                          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-violet-50 hover:text-violet-600 disabled:opacity-50 disabled:cursor-not-allowed text-slate-600 text-[11px] font-semibold transition-colors cursor-pointer"
+                        >
+                          <MdImage size={13} />
+                          View
+                        </button>
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <StatusBadge status={req.status} />
+                      </td>
+                      <td className="px-5 py-3.5">
+                        {req.status === 'pending' ? (
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => onUpdateRequest(req.id, 'approved')}
+                              className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 disabled:opacity-60 text-white text-[11px] font-semibold transition-colors cursor-pointer"
+                            >
+                              {busy ? '...' : 'Approve'}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => onUpdateRequest(req.id, 'declined')}
+                              className="px-3 py-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 disabled:opacity-60 text-rose-700 text-[11px] font-semibold transition-colors cursor-pointer"
+                            >
+                              Decline
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="text-[11px] text-slate-400 italic">
+                            {req.status === 'approved' ? 'Approved' : 'Declined'}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>

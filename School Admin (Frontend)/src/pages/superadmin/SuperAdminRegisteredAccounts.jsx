@@ -1,13 +1,46 @@
+import { useEffect, useState } from 'react';
 import SuperAdminLayout from '../../components/pagecomponents/SuperAdmin/SuperAdminLayout';
 import RegisteredAccountsTable from '../../components/pagecomponents/SuperAdmin/RegisteredAccounts/RegisteredAccountsTable';
 import {
-  DUMMY_REGISTERED_ACCOUNTS,
-  DUMMY_SUBSCRIPTION_REQUESTS,
-} from '../../data/superadminDummyData';
+  getRegisteredSchools,
+  getSubscriptionRequests,
+} from '../../services/subscriptionService';
 import { MdSchool } from 'react-icons/md';
 
 const SuperAdminRegisteredAccounts = () => {
-  const pendingCount = DUMMY_SUBSCRIPTION_REQUESTS.filter((r) => r.status === 'pending').length;
+  const [accounts, setAccounts] = useState([]);
+  const [pendingCount, setPendingCount] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      setLoading(true);
+      setError('');
+      try {
+        const [accountsRes, reqsRes] = await Promise.allSettled([
+          getRegisteredSchools(),
+          getSubscriptionRequests(),
+        ]);
+        if (cancelled) return;
+        if (accountsRes.status === 'fulfilled') {
+          setAccounts(accountsRes.value);
+        } else {
+          setError(accountsRes.reason?.message || 'Failed to load registered schools.');
+        }
+        if (reqsRes.status === 'fulfilled') {
+          setPendingCount(reqsRes.value.filter((r) => r.status === 'pending').length);
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return (
     <SuperAdminLayout pageTitle="Registered Accounts" pendingCount={pendingCount}>
@@ -22,12 +55,18 @@ const SuperAdminRegisteredAccounts = () => {
         <div className="inline-flex items-center gap-2 bg-blue-50 px-3.5 py-1.5 rounded-full border border-blue-100 shadow-xs">
           <MdSchool size={14} className="text-blue-600" />
           <span className="text-xs font-semibold text-blue-700">
-            {DUMMY_REGISTERED_ACCOUNTS.length} Registered School{DUMMY_REGISTERED_ACCOUNTS.length !== 1 ? 's' : ''}
+            {accounts.length} Registered School{accounts.length !== 1 ? 's' : ''}
           </span>
         </div>
       </div>
 
-      <RegisteredAccountsTable accounts={DUMMY_REGISTERED_ACCOUNTS} />
+      {error && (
+        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 text-xs font-semibold">
+          {error}
+        </div>
+      )}
+
+      <RegisteredAccountsTable accounts={accounts} loading={loading} />
     </SuperAdminLayout>
   );
 };
