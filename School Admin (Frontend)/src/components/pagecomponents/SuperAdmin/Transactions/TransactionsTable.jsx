@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { MdSearch, MdImage, MdClose, MdCheckCircle, MdPending, MdCancel } from 'react-icons/md';
+import { formatPlanPrice } from '../../../../data/pricingPlans';
 
 const StatusBadge = ({ status }) => {
   const map = {
@@ -182,7 +183,7 @@ const TransactionsTable = ({ transactions = [], loading = false }) => {
                       </span>
                     </td>
                     <td className="px-4 py-3.5 font-semibold text-slate-800">
-                      PKR {(txn.amount || 0).toLocaleString()}
+                      {formatPlanPrice(txn.amount, txn.currency)}
                     </td>
                     <td className="px-4 py-3.5 text-slate-600 whitespace-nowrap">{txn.date}</td>
                     <td className="px-4 py-3.5 text-slate-600">{txn.paymentMethod}</td>
@@ -216,7 +217,7 @@ const TransactionsTable = ({ transactions = [], loading = false }) => {
             Showing {filtered.length} of {transactions.length} transactions
           </span>
           <span className="text-xs font-bold text-emerald-700">
-            Verified Total: PKR {verifiedTotal.toLocaleString()}
+            Verified Total: {formatPlanPrice(verifiedTotal)}
           </span>
         </div>
       </div>

@@ -25,7 +25,7 @@ const mapRow = (s) => {
     plan: s.plan,
     billingCycle: s.billing_cycle,
     amount: s.amount,
-    currency: s.currency || 'PKR',
+    currency: s.currency || 'USD',
     startDate: s.starts_at ? new Date(s.starts_at).toLocaleDateString() : '—',
     expiryDate: expiresAt ? expiresAt.toLocaleDateString() : '—',
     status,

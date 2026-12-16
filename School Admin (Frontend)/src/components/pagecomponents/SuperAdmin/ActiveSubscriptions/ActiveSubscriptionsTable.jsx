@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { MdSearch, MdVerified, MdWarning } from 'react-icons/md';
+import { formatPlanPrice } from '../../../../data/pricingPlans';
 
 const planLabel = { yearly: 'Yearly', monthly: 'Monthly' };
 
@@ -100,7 +101,7 @@ const ActiveSubscriptionsTable = ({ subscriptions = [], loading = false }) => {
                     </span>
                   </td>
                   <td className="px-5 py-3.5 font-semibold text-slate-800">
-                    PKR {(sub.amount || 0).toLocaleString()}
+                    {formatPlanPrice(sub.amount, sub.currency)}
                   </td>
                   <td className="px-5 py-3.5 text-slate-600">{sub.startDate}</td>
                   <td className="px-5 py-3.5 text-slate-600">{sub.expiryDate}</td>

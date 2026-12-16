@@ -1,4 +1,5 @@
 import { MdSchool, MdVerified, MdPendingActions, MdReceipt } from 'react-icons/md';
+import { formatPlanPrice } from '../../../../data/pricingPlans';
 
 const StatCard = ({ icon: Icon, label, value, sub, color }) => {
   const colorMap = {
@@ -71,7 +72,7 @@ const SADashboardStatCards = ({ stats }) => {
       icon: MdReceipt,
       label: 'Total Transactions',
       value: stats.totalTransactions,
-      sub: `PKR ${stats.verifiedAmount.toLocaleString()} verified`,
+      sub: `${formatPlanPrice(stats.verifiedAmount)} verified`,
       color: 'violet',
     },
   ];

@@ -57,9 +57,6 @@ const LandingHeader = () => {
               <span className="text-base font-bold text-slate-900 tracking-tight leading-none">
                 SafeRoute
               </span>
-              <span className="hidden sm:inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-600 border border-blue-100">
-                School Transport
-              </span>
             </div>
             <p className="text-[10px] text-slate-400 font-medium hidden sm:block">
               Fleet &amp; Student Safety
@@ -69,11 +66,8 @@ const LandingHeader = () => {
 
         {/* Desktop Nav Links */}
         <nav className="hidden md:flex items-center gap-8 text-xs font-semibold text-slate-600">
-          <a href="#features" className="hover:text-blue-600 transition-colors">
-            Platform Features
-          </a>
-          <a href="#preview" className="hover:text-blue-600 transition-colors">
-            Live Telematics
+          <a href="#download-app" className="hover:text-blue-600 transition-colors">
+            Mobile App
           </a>
           <a href="#pricing" className="hover:text-blue-600 transition-colors">
             Pricing
