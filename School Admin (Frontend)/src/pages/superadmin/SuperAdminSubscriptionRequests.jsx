@@ -17,7 +17,7 @@ const mapRow = (r) => ({
   plan: r.plan,
   billingCycle: r.billing_cycle,
   amount: r.amount,
-  currency: r.currency || 'PKR',
+  currency: r.currency || 'USD',
   submittedOn: r.submitted_at ? new Date(r.submitted_at).toLocaleDateString() : '—',
   screenshotUrl: r.screenshot_url,
   screenshotName: r.screenshot_name,

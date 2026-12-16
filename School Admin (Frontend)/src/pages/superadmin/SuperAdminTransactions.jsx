@@ -3,6 +3,7 @@ import SuperAdminLayout from '../../components/pagecomponents/SuperAdmin/SuperAd
 import TransactionsTable from '../../components/pagecomponents/SuperAdmin/Transactions/TransactionsTable';
 import { getSubscriptionRequests } from '../../services/subscriptionService';
 import { MdReceipt } from 'react-icons/md';
+import { formatPlanPrice } from '../../data/pricingPlans';
 
 const STATUS_MAP = {
   approved: 'verified',
@@ -15,7 +16,7 @@ const mapRow = (r) => ({
   schoolName: r.school_name,
   plan: r.plan,
   amount: r.amount,
-  currency: r.currency || 'PKR',
+  currency: r.currency || 'USD',
   date: r.submitted_at ? new Date(r.submitted_at).toLocaleDateString() : '—',
   paymentMethod: r.payment_method || '—',
   reference: r.reference_note || '—',
@@ -72,7 +73,7 @@ const SuperAdminTransactions = () => {
         <div className="inline-flex items-center gap-2 bg-violet-50 px-3.5 py-1.5 rounded-full border border-violet-100 shadow-xs">
           <MdReceipt size={14} className="text-violet-600" />
           <span className="text-xs font-semibold text-violet-700">
-            PKR {verifiedTotal.toLocaleString()} Verified
+            {formatPlanPrice(verifiedTotal)} Verified
           </span>
         </div>
       </div>

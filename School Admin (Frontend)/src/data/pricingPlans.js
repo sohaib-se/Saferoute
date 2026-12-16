@@ -12,8 +12,8 @@ export const PLANS = [
     id: 'basic',
     name: 'Basic',
     tagline: 'Essential safety for small fleets',
-    monthly: 1500,
-    yearly: 14400,
+    monthly: 20,
+    yearly: 192,
     studentLimit: 'Up to 50 students',
     busLimit: 'Up to 3 buses',
     popular: false,
@@ -29,8 +29,8 @@ export const PLANS = [
     id: 'premium',
     name: 'Premium',
     tagline: 'Complete fleet visibility',
-    monthly: 2500,
-    yearly: 24000,
+    monthly: 50,
+    yearly: 480,
     studentLimit: 'Up to 200 students',
     busLimit: 'Up to 10 buses',
     popular: true,
@@ -46,8 +46,8 @@ export const PLANS = [
     id: 'business',
     name: 'Business',
     tagline: 'Enterprise-grade multi-campus',
-    monthly: 5000,
-    yearly: 48000,
+    monthly: 100,
+    yearly: 960,
     studentLimit: 'Unlimited students',
     busLimit: 'Unlimited buses',
     popular: false,
@@ -60,6 +60,14 @@ export const PLANS = [
     ],
   },
 ];
+
+export const formatPlanPrice = (amount, currency = 'USD') => {
+  const numeric = Number(amount || 0);
+  if (currency === 'PKR') {
+    return `PKR ${numeric.toLocaleString()}`;
+  }
+  return `$${numeric.toLocaleString()}`;
+};
 
 export const getPlanById = (id) => PLANS.find((p) => p.id === id) || null;
 

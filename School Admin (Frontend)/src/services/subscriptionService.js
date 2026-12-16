@@ -1,6 +1,6 @@
 import { supabase } from '../lib/supabaseClient';
 import { getCurrentSchoolId, getCurrentUser } from '../lib/session';
-import { getPlanAmount } from '../data/pricingPlans';
+import { getPlanAmount, formatPlanPrice } from '../data/pricingPlans';
 
 const SCREENSHOT_BUCKET = 'subscription-screenshots';
 const VALID_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
@@ -73,7 +73,7 @@ export const submitSubscriptionRequest = async (payload) => {
     plan: payload.plan,
     billing_cycle: payload.billing_cycle,
     amount: payload.amount ?? getPlanAmount(payload.plan, payload.billing_cycle),
-    currency: payload.currency || 'PKR',
+    currency: payload.currency || 'USD',
     payment_method: payload.payment_method || null,
     reference_note: payload.reference_note || null,
     screenshot_url: payload.screenshot_url || null,
@@ -161,7 +161,7 @@ export const approveSubscriptionRequest = async (request) => {
       plan: request.plan,
       billing_cycle: request.billing_cycle,
       amount: request.amount,
-      currency: request.currency || 'PKR',
+      currency: request.currency || 'USD',
       status: 'active',
       starts_at: new Date().toISOString(),
       expires_at: expiresAt.toISOString(),
@@ -318,12 +318,13 @@ export const getRecentActivity = async (limit = 5) => {
         ? new Date(r.submitted_at).toLocaleString()
         : '',
     };
+    const amountText = formatPlanPrice(r.amount, r.currency || 'USD');
     if (r.status === 'approved') {
-      return { ...base, type: 'approved', color: 'emerald', message: `${r.school_name} subscription approved`, detail: `${planLabel} (${cycle}) activated — PKR ${r.amount?.toLocaleString()}` };
+      return { ...base, type: 'approved', color: 'emerald', message: `${r.school_name} subscription approved`, detail: `${planLabel} (${cycle}) activated — ${amountText}` };
     }
     if (r.status === 'declined') {
       return { ...base, type: 'declined', color: 'rose', message: `${r.school_name} request declined`, detail: r.notes || 'Declined after manual review' };
     }
-    return { ...base, type: 'request', color: 'amber', message: `${r.school_name} submitted a subscription request`, detail: `${planLabel} (${cycle}) — PKR ${r.amount?.toLocaleString()} — awaiting verification` };
+    return { ...base, type: 'request', color: 'amber', message: `${r.school_name} submitted a subscription request`, detail: `${planLabel} (${cycle}) — ${amountText} — awaiting verification` };
   });
 };

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MdCheck, MdArrowForward, MdVerified } from 'react-icons/md';
-import { PLANS, setPendingPurchase, getPendingPurchase, clearPendingPurchase } from '../../../data/pricingPlans';
+import { PLANS, formatPlanPrice, setPendingPurchase, getPendingPurchase, clearPendingPurchase } from '../../../data/pricingPlans';
 import PurchaseModal from './PurchaseModal';
 
 const LandingPricing = () => {
@@ -104,7 +104,7 @@ const LandingPricing = () => {
 
                   <div className="mt-5 flex items-end gap-1.5">
                     <span className="text-3xl font-extrabold text-slate-900 tracking-tight">
-                      PKR {price.toLocaleString()}
+                      {formatPlanPrice(price)}
                     </span>
                     <span className="text-xs font-semibold text-slate-400 pb-1.5">
                       /{billingCycle === 'yearly' ? 'year' : 'month'}

@@ -1,10 +1,11 @@
-import LandingHeader from '../components/pagecomponents/Landing/LandingHeader';
-import LandingHero from '../components/pagecomponents/Landing/LandingHero';
-import LandingFeatures from '../components/pagecomponents/Landing/LandingFeatures';
-import LandingPricing from '../components/pagecomponents/Landing/LandingPricing';
-import LandingAbout from '../components/pagecomponents/Landing/LandingAbout';
-import LandingCTA from '../components/pagecomponents/Landing/LandingCTA';
-import LandingFooter from '../components/pagecomponents/Landing/LandingFooter';
+import LandingHeader from "../components/pagecomponents/Landing/LandingHeader";
+import LandingHero from "../components/pagecomponents/Landing/LandingHero";
+import LandingFeatures from "../components/pagecomponents/Landing/LandingFeatures";
+import LandingAppDownload from "../components/pagecomponents/Landing/LandingAppDownload";
+import LandingPricing from "../components/pagecomponents/Landing/LandingPricing";
+import LandingAbout from "../components/pagecomponents/Landing/LandingAbout";
+import LandingCTA from "../components/pagecomponents/Landing/LandingCTA";
+import LandingFooter from "../components/pagecomponents/Landing/LandingFooter";
 
 const LandingPage = () => {
   return (
@@ -21,6 +22,7 @@ const LandingPage = () => {
       <main className="flex-1 flex flex-col relative z-10 w-full">
         <LandingHero />
         <LandingFeatures />
+        <LandingAppDownload />
         <LandingPricing />
         <LandingAbout />
         <LandingCTA />

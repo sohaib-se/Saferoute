@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { MdSearch, MdImage, MdClose, MdCheckCircle, MdCancel, MdPending } from 'react-icons/md';
+import { formatPlanPrice } from '../../../../data/pricingPlans';
 
 const StatusBadge = ({ status }) => {
   const map = {
@@ -184,7 +185,7 @@ const SubscriptionRequestsTable = ({ requests = [], loading = false, updatingId 
                         </span>
                       </td>
                       <td className="px-5 py-3.5 font-semibold text-slate-800">
-                        PKR {(req.amount || 0).toLocaleString()}
+                        {formatPlanPrice(req.amount, req.currency)}
                       </td>
                       <td className="px-5 py-3.5 text-slate-600">{req.submittedOn}</td>
                       <td className="px-5 py-3.5">
